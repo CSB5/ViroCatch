@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environments
+.venv/
+venv/
+env/
+*.egg-info/
+
+# Large local run outputs
+assets/models/*.ckpt
+assets/indexes/*.mmi
+*.fast5
+*.pod5
+*.fastq
+*.fq
+*.bam
+*.paf
+*.log
+playback_readfish_*runs/
+readfish_outputs/
+minknow_outputs/

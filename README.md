@@ -1,37 +1,181 @@
 # ViroCatch
-Hybrid adaptive-sampling classifier for enriching human-infecting viruses from nanopore sequencing data
 
-> Note: The full ViroCatch deployment model is currently under development.  
-> This repository currently provides installation/setup instructions only.
+ViroCatch is a hybrid human-infecting viral adaptive sampling workflow for Oxford Nanopore sequencing using a modified `readfish` plugin.
 
-## Installation
+It is designed for human-infecting virus detection and enrichment, matching the scope of the minimap2 reference set and CNN training data.
 
-### 1. Clone the repository
+The ViroCatch readfish mode applies:
 
-```bash
-git clone https://github.com/Ryan-Jaya/virocatch.git
-cd virocatch
+1. ViroCatch-tuned minimap2 first.
+2. ViroCatch CNN fallback for reads that do not pass the minimap2 rule.
+
+This repository contains the ViroCatch Python code, readfish patch files, example readfish TOML, and helper scripts for installation and playback use.
+
+> Status: private development repository. Validate with MinKNOW playback before any live sequencing run.
+
+## Repository Layout
+
+```text
+ViroCatch/
+├── environment.yml            # Conda environment for ViroCatch/readfish
+├── src/viral_poc/             # ViroCatch model/data utility code
+├── readfish_plugin/           # Patched readfish files and virocatch plugin wrapper
+├── configs/                   # Example readfish and model configs
+├── scripts/                   # Install/validate/playback helper scripts
+├── docs/                      # Detailed usage notes
+└── assets/                    # Placeholder locations for final model/index assets
 ```
 
-### 2. Create a conda environment
+## Requirements
+
+- Linux workstation with MinKNOW playback/live sequencing support
+- Python 3.10
+- `readfish` 2024.3.0
+- MinKNOW with Dorado basecall server installed separately from this conda environment
+- CUDA-capable GPU recommended
+- ViroCatch minimap2 index (`.mmi`)
+- ViroCatch CNN checkpoint (`.ckpt`)
+
+The recommended conda environment name is `virocatch`. The name itself is not hard-coded; the important requirement is that `readfish`, ViroCatch, and their dependencies are installed in the same active environment.
+
+## MinKNOW/Dorado Prerequisite
+
+For playback or live adaptive sampling, ViroCatch/readfish connects to the Dorado basecall server created by MinKNOW. Dorado is not installed by `environment.yml`.
+
+Before running `readfish validate` or `readfish targets`, check that the Dorado service and socket exist:
 
 ```bash
-conda create -n virocatch python=3.10 -y
+systemctl status doradod.service
+ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
+```
+
+The example TOML expects this socket:
+
+```toml
+address = "ipc:///var/lib/minknow/data/.dorado/dorado-basecall-server.sock"
+```
+
+If readfish cannot connect to Dorado, see [docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Quick Install
+
+Create the conda environment:
+
+```bash
+git clone https://github.com/Ryan-Jaya/ViroCatch.git
+cd ViroCatch
+conda env create -f environment.yml
+```
+
+Activate the ViroCatch environment:
+
+```bash
 conda activate virocatch
 ```
 
-### 3. Install required packages
+Install the ViroCatch Python package in editable mode:
 
 ```bash
-pip install -r requirements.txt
+pip install -e .
 ```
 
-### 4. Verify installation
+If CUDA is not detected by PyTorch, install the PyTorch build that matches your GPU/CUDA driver, then re-run the validation steps below.
+
+Install the patched readfish files:
 
 ```bash
-python --version
-pip list
+bash scripts/install_readfish_virocatch_patch.sh
 ```
 
-## Status
-The deployment model is not ready yet. More detailed usage instructions will be added once the model and pipeline are finalized.
+Place the final ViroCatch assets at the paths expected by the TOML:
+
+```text
+assets/indexes/sr_train_matched_k13_w5.mmi
+assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt
+```
+
+Confirm imports:
+
+```bash
+python -c "from readfish.plugins.virocatch import Aligner; print('virocatch plugin ok')"
+python -c "from viral_poc.ml_ani_benchmark import AniBinaryLightningModule; from viral_poc.ml_features import tensorize_batch; print('viral_poc ok')"
+```
+
+Validate the example TOML:
+
+```bash
+bash scripts/validate_readfish_virocatch.sh
+```
+
+## Important Configuration
+
+The ViroCatch mapper block is in:
+
+```text
+configs/readfish_virocatch_hybrid_control.toml
+```
+
+Key settings:
+
+```toml
+[mapper_settings.virocatch]
+preset = "sr"
+mapq_threshold = 0
+min_cnn_bases = 200
+max_cnn_bases = 1000
+cnn_threshold_200bp = 0.48
+cnn_threshold_400bp = 0.03
+cnn_threshold_600bp = 0.01
+cnn_threshold_800bp = 0.01
+cnn_threshold_1000bp = 0.01
+cnn_batch_size = 32
+inference_precision = "fp16"
+```
+
+Use `inference_precision = "fp16"` on CUDA-capable GPUs to reduce CNN inference latency during adaptive sampling.
+
+## Assets
+
+The final model checkpoint and minimap2 index should be placed under `assets/` when they are ready. They are not committed yet. See [assets/README.md](assets/README.md).
+
+The default TOML uses these repository-relative paths. Add the final assets at these locations before running ViroCatch:
+
+```toml
+fn_idx_in = "assets/indexes/sr_train_matched_k13_w5.mmi"
+checkpoint = "assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt"
+ml_config = "configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml"
+ml_config_root = "."
+```
+
+## Playback Workflow
+
+```bash
+conda activate virocatch
+cd /path/to/ViroCatch
+bash scripts/validate_readfish_virocatch.sh
+```
+
+Start MinKNOW playback using the desired FAST5/POD5 input, then run the usual `readfish targets` command for your MinKNOW setup.
+
+## Troubleshooting
+
+See [docs/troubleshooting.md](docs/troubleshooting.md).
+
+Common checks:
+
+```bash
+which python
+which readfish
+python -c "import readfish; print(readfish.__file__)"
+readfish --version
+```
+
+If Python imports user-site packages unexpectedly, run:
+
+```bash
+export PYTHONNOUSERSITE=1
+```
+
+## Acknowledgements
+
+This work builds on [readfish](https://github.com/LooseLab/readfish) from Loose Lab and uses Oxford Nanopore MinKNOW/Dorado playback for adaptive sampling validation.

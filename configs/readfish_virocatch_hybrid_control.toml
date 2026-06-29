@@ -1,0 +1,63 @@
+[caller_settings.dorado]
+config = "dna_r10.4.1_e8.2_400bps_fast@v5.2.0||"
+address = "ipc:///var/lib/minknow/data/.dorado/dorado-basecall-server.sock"
+debug_log = "basecalled_chunks_virocatch.fq"
+
+#[caller_settings.no_op]
+
+[mapper_settings.virocatch]
+fn_idx_in = "assets/indexes/sr_train_matched_k13_w5.mmi"
+preset = "sr"
+mapq_threshold = 0
+min_cnn_bases = 200
+max_cnn_bases = 1000
+checkpoint = "assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt"
+ml_config = "configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml"
+ml_config_root = "."
+cnn_threshold_200bp = 0.48
+cnn_threshold_400bp = 0.03
+cnn_threshold_600bp = 0.01
+cnn_threshold_800bp = 0.01
+cnn_threshold_1000bp = 0.01
+cnn_batch_size = 32
+inference_precision = "fp16"
+debug_log = "mapped_chunks_virocatch.paf"
+
+[[regions]]
+name = "virocatch"
+min_chunks = 1
+max_chunks = 1
+targets = []
+
+virus = "stop_receiving"
+non_virus = "unblock"
+
+single_on = "stop_receiving"
+multi_on = "stop_receiving"
+single_off = "unblock"
+multi_off = "unblock"
+
+no_seq = "proceed"
+no_map = "proceed"
+below_min_chunks = "proceed"
+above_max_chunks = "unblock"
+
+[[regions]]
+name = "control"
+control = true
+min_chunks = 1
+max_chunks = 1
+targets = []
+
+virus = "stop_receiving"
+non_virus = "unblock"
+
+single_on = "stop_receiving"
+multi_on = "stop_receiving"
+single_off = "unblock"
+multi_off = "unblock"
+
+no_seq = "proceed"
+no_map = "proceed"
+below_min_chunks = "proceed"
+above_max_chunks = "unblock"
