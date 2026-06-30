@@ -1,5 +1,7 @@
 name: virocatch
 channels:
+  - pytorch
+  - nvidia
   - conda-forge
 dependencies:
   - python=3.10
@@ -10,16 +12,6 @@ dependencies:
   - scikit-learn
   - matplotlib
   - seaborn
-  - pip:
-      - readfish==2024.3.0
-      - readfish_summarise==0.2.7
-      - mappy==2.30
-      - mappy-rs==0.0.7
-      - minknow_api==6.4.3
-      - ont-pybasecall-client-lib==7.13.6
-      - torch
-      - pytorch-lightning
-      - rtoml
-      - attrs
-      - cattrs
-      - packaging
+  - pytorch
+  - pytorch-cuda=12.1
+  - pytorch-lightning

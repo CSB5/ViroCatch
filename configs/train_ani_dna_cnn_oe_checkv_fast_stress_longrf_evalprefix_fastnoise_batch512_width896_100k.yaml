@@ -32,6 +32,10 @@ data:
   viral_validation_truth: data/minimap2_ani_checkv_fast_benchmark/reads_200_1000/viral_validation_fast_truth.csv
   negative_validation_truth: data/minimap2_ani_checkv_fast_benchmark/reads_200_1000/negative_validation_fast_truth.csv
   negative_test_truth: data/minimap2_ani_checkv_fast_benchmark/reads_200_1000/negative_test_fast_truth.csv
+  runtime_taxonomy_counts:
+    num_species: 424
+    num_genus: 104
+    num_family: 40
   reuse_human_negative_for_train_val: true
   prefix_lengths: [200, 400, 600, 800, 1000]
   num_reads_per_epoch: 100000

@@ -381,6 +381,23 @@ def _build_taxonomy_context(
     selected: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     data_cfg = config["data"]
+    runtime_counts = data_cfg.get("runtime_taxonomy_counts") or config.get("runtime_taxonomy_counts")
+    if runtime_counts and human_viruses is None and selected is None:
+        maps = {
+            rank: {
+                f"{rank}_{index}": index
+                for index in range(int(runtime_counts.get(f"num_{rank}", 0) or 0))
+            }
+            for rank in ["species", "genus", "family"]
+        }
+        return {
+            "rows_by_accession": {},
+            "maps": maps,
+            "num_species": len(maps["species"]),
+            "num_genus": len(maps["genus"]),
+            "num_family": len(maps["family"]),
+        }
+
     human_viruses = human_viruses if human_viruses is not None else _read_csv(data_cfg["human_viruses_csv"])
     selected = selected if selected is not None else _selected_rows_for_config(config)
     selected_by_role = _selected_accessions_by_role(selected)

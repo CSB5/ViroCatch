@@ -27,6 +27,15 @@ python -c "from viral_poc.ml_ani_benchmark import AniBinaryLightningModule; from
 
 Install only missing packages into the active `virocatch` conda environment.
 
+If `conda env create` succeeds but `readfish` is missing, install or rerun the runtime requirements:
+
+```bash
+conda activate virocatch
+export PYTHONNOUSERSITE=1
+cd /path/to/ViroCatch
+python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
+```
+
 ## Dorado Socket Timeout
 
 Dorado is installed with ONT/MinKNOW software, not through `environment.yml`.

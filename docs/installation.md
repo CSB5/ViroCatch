@@ -16,7 +16,16 @@ conda env create -f environment.yml
 
 ```bash
 conda activate virocatch
+export PYTHONNOUSERSITE=1
 ```
+
+Install the readfish/ONT runtime packages:
+
+```bash
+python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
+```
+
+The pip install is intentionally separate from `environment.yml`. If a network download fails, rerun this command; the conda environment does not need to be recreated.
 
 Check the active tools:
 
@@ -38,7 +47,7 @@ readfish 2024.3.0
 From the repository root:
 
 ```bash
-pip install -e .
+python -m pip install -e .
 ```
 
 Check imports:
@@ -63,7 +72,15 @@ To override the detected package location:
 READFISH_PACKAGE_DIR=/path/to/site-packages/readfish bash scripts/install_readfish_virocatch_patch.sh
 ```
 
-## 5. Validate
+## 5. Validate Without Dorado
+
+This checks the readfish patch, ViroCatch imports, minimap2 index, CNN checkpoint, and model config without connecting to MinKNOW/Dorado:
+
+```bash
+bash scripts/validate_readfish_virocatch_no_dorado.sh
+```
+
+## 6. Validate With Dorado
 
 ```bash
 bash scripts/validate_readfish_virocatch.sh

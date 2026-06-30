@@ -71,12 +71,19 @@ Activate the ViroCatch environment:
 
 ```bash
 conda activate virocatch
+export PYTHONNOUSERSITE=1
+```
+
+Install the readfish/ONT runtime packages:
+
+```bash
+python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
 ```
 
 Install the ViroCatch Python package in editable mode:
 
 ```bash
-pip install -e .
+python -m pip install -e .
 ```
 
 If CUDA is not detected by PyTorch, install the PyTorch build that matches your GPU/CUDA driver, then re-run the validation steps below.
@@ -97,11 +104,21 @@ assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise
 Confirm imports:
 
 ```bash
+which python
+which readfish
+python -c "import readfish; print(readfish.__file__)"
+readfish --version
 python -c "from readfish.plugins.virocatch import Aligner; print('virocatch plugin ok')"
 python -c "from viral_poc.ml_ani_benchmark import AniBinaryLightningModule; from viral_poc.ml_features import tensorize_batch; print('viral_poc ok')"
 ```
 
-Validate the example TOML:
+Validate the ViroCatch runtime without requiring a Dorado socket:
+
+```bash
+bash scripts/validate_readfish_virocatch_no_dorado.sh
+```
+
+Then validate the full Dorado playback/live TOML on a MinKNOW machine with the Dorado socket running:
 
 ```bash
 bash scripts/validate_readfish_virocatch.sh
