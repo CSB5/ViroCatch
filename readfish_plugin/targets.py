@@ -491,8 +491,15 @@ class Analysis:
             t_chunks_start = timer()
             chunks = self.client.get_read_chunks(self.client.channel_count, last=True)
             t_chunks_done = timer()
-            calls = self.caller.basecall(
-                chunks, self.client.signal_dtype, self.client.calibration_values
+            # Dorado's basecall() method returns a lazy generator. Materialise
+            # it inside the basecall timing boundary so this measurement covers
+            # sending chunks, waiting for Dorado, and receiving Result objects.
+            calls = list(
+                self.caller.basecall(
+                    chunks,
+                    self.client.signal_dtype,
+                    self.client.calibration_values,
+                )
             )
             t_basecall_done = timer()
 

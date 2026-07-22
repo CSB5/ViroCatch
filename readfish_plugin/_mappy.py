@@ -72,13 +72,15 @@ class _Aligner(AlignerABC):
         # Validate the provided arguments will create a valid Aligner.
         if self.mappy_impl is Aligners.VIROCATCH:
             import yaml
-            import mappy
+            import mappy_rs
 
             from viral_poc.ml_ani_benchmark import AniBinaryLightningModule
             from viral_poc.ml_features import tensorize_batch
 
             self.virocatch_fn_idx_in = self.aligner_params["fn_idx_in"]
             self.virocatch_preset = self.aligner_params.get("preset", "sr")
+            self.virocatch_best_n = int(self.aligner_params.get("best_n", 5))
+            self.virocatch_n_threads = int(self.aligner_params.get("n_threads", 8))
             self.virocatch_mapq_threshold = int(self.aligner_params.get("mapq_threshold", 0))
             self.virocatch_min_cnn_bases = int(self.aligner_params.get("min_cnn_bases", 200))
             self.virocatch_max_cnn_bases = int(self.aligner_params.get("max_cnn_bases", 1000))
@@ -117,11 +119,12 @@ class _Aligner(AlignerABC):
             self.virocatch_autocast_dtype = self._resolve_virocatch_autocast_dtype()
 
             self.virocatch_tensorize_batch = tensorize_batch
-            self.aligner = mappy.Aligner(
+            self.aligner = mappy_rs.Aligner(
                 self.virocatch_fn_idx_in,
                 preset=self.virocatch_preset,
-                best_n=5,
+                best_n=self.virocatch_best_n,
             )
+            self.aligner.enable_threading(self.virocatch_n_threads)
             self.virocatch_model = AniBinaryLightningModule.load_from_checkpoint(
                 self.virocatch_checkpoint,
                 config=self.virocatch_config,
@@ -534,10 +537,14 @@ class _Aligner(AlignerABC):
         2. if minimap2 maps with MAPQ >= threshold, use the mapping result
         3. otherwise use the ViroCatch CNN fallback
         """
+        wrapper_start = time.perf_counter()
+        basecalls = list(basecalls)
         results = []
         cnn_items = []
-        wrapper_start = time.perf_counter()
-        minimap_total = 0.0
+        minimap_map_total = 0.0
+        minimap_rank_total = 0.0
+        minimap_alignment_count = 0
+        minimap_fallback_reads = 0
         cnn_total = 0.0
         no_seq_count = 0
         minimap2_count = 0
@@ -548,11 +555,52 @@ class _Aligner(AlignerABC):
         cnn_inference_total = 0.0
         cnn_assign_total = 0.0
 
+        # Submit every non-empty sequence to mappy-rs together. The returned
+        # metadata lets us restore the original Readfish result ordering below.
+        mapping_inputs = []
+        mapping_started_at = {}
+        alignments_by_result = {}
+        for result in basecalls:
+            seq = (result.seq or "").upper()
+            if seq:
+                result_key = id(result)
+                mapping_started_at[result_key] = time.time()
+                mapping_inputs.append(
+                    {"seq": seq, "meta": {"result_key": result_key}}
+                )
+
+        t_minimap_batch_start = time.perf_counter()
+        try:
+            for alignments, sent_data in self.aligner.map_batch(iter(mapping_inputs)):
+                result_key = sent_data["meta"]["result_key"]
+                alignments_by_result[result_key] = alignments
+        except Exception:
+            self.logger.exception(
+                "ViroCatch mappy-rs batch mapping failed; retrying unfinished reads one by one"
+            )
+            for item in mapping_inputs:
+                result_key = item["meta"]["result_key"]
+                if result_key in alignments_by_result:
+                    continue
+                minimap_fallback_reads += 1
+                try:
+                    alignments_by_result[result_key] = list(
+                        self.aligner.map(item["seq"])
+                    )
+                except Exception:
+                    self.logger.exception(
+                        "ViroCatch mappy-rs fallback failed for one read"
+                    )
+                    alignments_by_result[result_key] = []
+        minimap_map_total = time.perf_counter() - t_minimap_batch_start
+
         for result in basecalls:
             results.append(result)
-            t00 = time.time()
             seq = (result.seq or "").upper()
             seq_len = len(seq)
+            t00 = mapping_started_at.get(id(result))
+            if t00 is None:
+                t00 = time.time()
 
             # if no sequence
 
@@ -575,13 +623,14 @@ class _Aligner(AlignerABC):
 
             # run minimap2 first by default
 
-            t_minimap_start = time.perf_counter()
+            t_minimap_rank_start = time.perf_counter()
             best_alignment = None
             best_score = None
             best_mapq = None
             minimap2_decision = 0
             try:
-                alignments = list(self.aligner.map(seq))
+                alignments = alignments_by_result.get(id(result), [])
+                minimap_alignment_count += len(alignments)
                 for alignment in alignments:
                     block_len = max(1, int(getattr(alignment, "blen", 0) or 0))
                     matches = int(getattr(alignment, "mlen", 0) or 0)
@@ -608,7 +657,7 @@ class _Aligner(AlignerABC):
                 best_score = None
                 best_mapq = None
                 minimap2_decision = 0
-            minimap_total += time.perf_counter() - t_minimap_start
+            minimap_rank_total += time.perf_counter() - t_minimap_rank_start
 
             if minimap2_decision:
                 result.decision_stage = "minimap2"
@@ -718,9 +767,10 @@ class _Aligner(AlignerABC):
                             item["cnn_threshold"],
                         )
         cnn_total = time.perf_counter() - t_cnn_all_start
+        minimap_total = minimap_map_total + minimap_rank_total
 
         self.performance_logger.info(
-            "ViroCatch wrapper timing: reads=%s no_seq=%s minimap2=%s below_min_bases=%s cnn=%s cnn_batch_size=%s cnn_batches=%s minimap=%.4fs cnn_tensorize=%.4fs cnn_transfer=%.4fs cnn_inference=%.4fs cnn_assign=%.4fs cnn_total=%.4fs total=%.4fs",
+            "ViroCatch wrapper timing: reads=%s no_seq=%s minimap2=%s below_min_bases=%s cnn=%s cnn_batch_size=%s cnn_batches=%s minimap=%.4fs minimap_map=%.4fs minimap_rank=%.4fs minimap_alignments=%s minimap_fallback_reads=%s cnn_tensorize=%.4fs cnn_transfer=%.4fs cnn_inference=%.4fs cnn_assign=%.4fs cnn_total=%.4fs total=%.4fs",
             len(results),
             no_seq_count,
             minimap2_count,
@@ -729,6 +779,10 @@ class _Aligner(AlignerABC):
             cnn_batch_size,
             cnn_batches,
             minimap_total,
+            minimap_map_total,
+            minimap_rank_total,
+            minimap_alignment_count,
+            minimap_fallback_reads,
             cnn_tensorize_total,
             cnn_transfer_total,
             cnn_inference_total,
@@ -817,7 +871,10 @@ class _Aligner(AlignerABC):
             return (
                 "Using the virocatch plugin.\n"
                 f"Minimap2 index: {self.virocatch_fn_idx_in}.\n"
+                "Minimap2 implementation: mappy-rs (batched).\n"
                 f"Preset: {self.virocatch_preset}.\n"
+                f"Best N: {self.virocatch_best_n}.\n"
+                f"Mapping threads: {self.virocatch_n_threads}.\n"
                 f"MAPQ threshold: {self.virocatch_mapq_threshold}.\n"
                 f"Min CNN bases: {self.virocatch_min_cnn_bases}.\n"
                 f"Max CNN bases: {self.virocatch_max_cnn_bases}.\n"
