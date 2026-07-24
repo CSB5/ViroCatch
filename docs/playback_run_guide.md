@@ -1,14 +1,22 @@
 # Playback Run Guide
 
+This guide describes the default public deployment profile. To reproduce the
+historical private Test 21/22 pair, use
+[`internal_benchmark_test21_test22.md`](internal_benchmark_test21_test22.md)
+instead.
+
 ## Pre-Run Checklist
 
 ```bash
 cd /path/to/ViroCatch
 conda env create -f environment.yml
 conda activate virocatch
-pip install -e .
+python -m pip install -r requirements-runtime.txt
+python -m pip install -e .
 bash scripts/install_readfish_virocatch_patch.sh
+python scripts/build_targets_from_index.py
 bash scripts/validate_readfish_virocatch.sh
+readfish validate configs/readfish_minimap_control.toml
 ```
 
 Confirm Dorado socket permissions if validation hangs at caller initialization:
@@ -18,22 +26,49 @@ ls -ld /var/lib/minknow/data/.dorado
 ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
 ```
 
-If needed:
+Do not make the socket world-writable. Correct the MinKNOW group membership or
+service ownership according to the installed MinKNOW package.
 
-```bash
-sudo chmod o+rx /var/lib/minknow/data/.dorado
-sudo chmod a+rw /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
-```
-
-## Running Playback
+## Run the minimap-only control
 
 ```bash
 conda activate virocatch
 cd /path/to/ViroCatch
-bash scripts/validate_readfish_virocatch.sh
+RUN_NAME=minimap_playback \
+OUTPUT_ROOT="$PWD/runs/minimap" \
+bash scripts/run_readfish_playback.sh minimap
 ```
 
-Run MinKNOW playback and readfish targets using the local experimental command.
+Start MinKNOW playback in the GUI immediately before the command. Use a unique
+output directory and wait for both MinKNOW and readfish to finish.
+
+## Run ViroCatch
+
+Start a new MinKNOW playback from the same immutable source signal:
+
+```bash
+RUN_NAME=virocatch_playback \
+OUTPUT_ROOT="$PWD/runs/virocatch" \
+bash scripts/run_readfish_playback.sh virocatch
+```
+
+MinKNOW writes its playback output under its configured data directory. Copy
+or link the final run folders into the matching `runs/*/playback_outputs`
+locations before analysis.
+
+## Analyse
+
+```bash
+python analysis/run_pair.py \
+  --minimap-playback-dir runs/minimap/playback_outputs/FINAL_RUN_FOLDER \
+  --minimap-readfish-dir runs/minimap/readfish_outputs \
+  --virocatch-playback-dir runs/virocatch/playback_outputs/FINAL_RUN_FOLDER \
+  --virocatch-readfish-dir runs/virocatch/readfish_outputs \
+  --truth-reference data/references/truth_reference.fasta \
+  --output-root runs/analysis \
+  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
+  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+```
 
 ## Monitoring Slow Batches
 

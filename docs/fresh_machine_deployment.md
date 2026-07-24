@@ -1,0 +1,139 @@
+# Fresh machine deployment
+
+This is the acceptance workflow for a clean Linux machine. Treat the machine
+image, MinKNOW/Dorado versions, repository commit, assets, and playback dataset
+as one versioned experiment.
+
+## 1. Provision the machine
+
+Use a supported Ubuntu x86-64 release with:
+
+- a CUDA-capable NVIDIA GPU and working driver;
+- at least 16 CPU threads;
+- enough local SSD space for the source signal, two MinKNOW outputs, two
+  readfish outputs, and analysis caches;
+- access to the MinKNOW device or simulated position used for playback.
+
+The historical run used Ubuntu 22.04. A clean reproduction candidate has also
+been provisioned on Ubuntu 24.04 with 16 CPU threads, 64 GiB RAM, a Tesla T4,
+a 100 GB root drive, and a separate 500 GB persistent SSD. Keep the downloaded
+bundle, MinKNOW outputs, readfish outputs, and analysis caches on the large
+SSD; the root drive is for the operating system and applications.
+
+## 2. Install MinKNOW
+
+Follow Oxford Nanopore's current Linux installation instructions:
+
+<https://nanoporetech.com/resources/product-documentation/minknow-documentation/document/experiment-companion-minknow>
+
+The official package for a standalone Linux host is currently documented as
+`ont-standalone-minknow-release`. Do not assume the newest release reproduces
+an older FAST5 playback. The known benchmark used:
+
+```text
+Ubuntu 22.04
+MinKNOW core 6.10.12
+Dorado server 7.13.6
+Dorado model dna_r10.4.1_e8.2_400bps_fast@v5.2.0
+readfish 2024.3.0
+```
+
+The Ubuntu 24.04 candidate installed this exact Noble package set:
+
+```text
+minknow-core-common 6.10.12
+minknow-core-standalone 6.10.12
+ont-bream4-minion 8.10.13
+ont-configuration-customer-minion 6.10.12-1
+ont-dorado-models-for-minion 7.13.6-1
+ont-dorado-server-for-minion 7.13.6-1~noble
+ont-doradod-for-minion 7.13.6-1~noble
+ont-kingfisher-ui-minion 6.10.18-1~noble
+ont-standalone-minknow-release 26.01.15-noble
+```
+
+Modern ONT workflows use POD5, and current Dorado documentation says FAST5
+processing has ended. For an exact legacy FAST5 reproduction, preserve a
+compatible MinKNOW/Dorado package set or validate a lossless POD5 conversion
+as a separate experimental change.
+
+After installation, reboot and verify:
+
+```bash
+systemctl status minknow.service
+systemctl status doradod.service
+ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
+nvidia-smi
+```
+
+## 3. Install ViroCatch
+
+```bash
+git clone <repository-url> ViroCatch
+cd ViroCatch
+conda env create -f environment.yml
+conda activate virocatch
+export PYTHONNOUSERSITE=1
+python -m pip install --no-cache-dir -r requirements-runtime.txt
+python -m pip install -e .
+bash scripts/install_readfish_virocatch_patch.sh
+```
+
+Place the external inputs as described in
+[`reproducibility_data.md`](reproducibility_data.md), then:
+
+```bash
+python scripts/build_targets_from_index.py
+bash scripts/validate_readfish_virocatch_no_dorado.sh
+readfish validate configs/readfish_minimap_control_no_dorado.toml
+bash scripts/validate_readfish_virocatch.sh
+readfish validate configs/readfish_minimap_control.toml
+bash scripts/validate_all.sh
+```
+
+For the private historical pair, prepare its downloaded bundle and use the
+benchmark-specific validation commands in
+[`internal_benchmark_test21_test22.md`](internal_benchmark_test21_test22.md).
+Do not substitute the default public deployment assets.
+
+Validation must report CUDA for the hybrid condition. A CPU fallback changes
+latency and is not equivalent to the benchmark.
+
+## 4. Run the paired playback
+
+Use the same immutable source signal and MinKNOW settings for both conditions.
+Run them sequentially:
+
+1. Start MinKNOW playback for the minimap-only condition.
+2. Run
+   `RUN_NAME=minimap_playback bash scripts/run_readfish_playback.sh minimap`.
+3. Wait for MinKNOW and readfish to finish and retain all outputs.
+4. Start a fresh MinKNOW playback from the same source signal.
+5. Run
+   `RUN_NAME=virocatch_playback bash scripts/run_readfish_playback.sh virocatch`.
+
+Record the MinKNOW protocol settings, playback speed, barcode kit, basecalling
+model, randomisation settings, start/end timestamps, repository commit, and
+asset checksums.
+
+Capture the software environment after each accepted run:
+
+```bash
+bash scripts/capture_environment.sh runs/environment_capture
+```
+
+## 5. Analyse and accept
+
+Run the paired analysis shown in `analysis/README.md`. Acceptance requires:
+
+- both runs have a sequencing summary, FASTQ trees, readfish TSV, and log;
+- the two manifests point to the same truth-reference checksum;
+- channel counts are 256 adaptive and 256 control for the expected layout;
+- comparison plots and `aef_comparison_summary.csv` are produced;
+- no unhandled tracebacks or missing-file warnings occur;
+- the environment and input checksums are archived with the output.
+
+The repository environment files pin the readfish/MinKNOW-facing packages but
+do not constitute a cross-platform binary lock. After the first successful
+clean-machine run, publish the generated `conda_explicit.txt` for the matching
+Linux platform alongside a machine image identifier.

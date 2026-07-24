@@ -9,6 +9,7 @@ dependencies:
   - numpy
   - pandas
   - pyyaml
+  - biopython
   - scikit-learn
   - matplotlib
   - seaborn

@@ -14,11 +14,19 @@ assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise
 configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml
 ```
 
-The current repository contains placeholder asset directories only. Commit the final model/index files later with Git LFS.
+The repository contains checksums and placeholder directories. Distribute the
+model and index through a versioned release, object storage, or Git LFS.
 
 Repository-local placement:
 
 ```text
 assets/indexes/
 assets/models/
+```
+
+After download:
+
+```bash
+(cd assets && sha256sum -c checksums.sha256)
+python scripts/build_targets_from_index.py
 ```

@@ -14,13 +14,25 @@ env/
 # Large local run outputs
 assets/models/*.ckpt
 assets/indexes/*.mmi
+assets/targets/*.csv
 *.fast5
 *.pod5
 *.fastq
+*.fastq.gz
 *.fq
+*.fq.gz
 *.bam
 *.paf
 *.log
 playback_readfish_*runs/
 readfish_outputs/
 minknow_outputs/
+runs/
+analysis_outputs/
+
+# External reproducibility data
+.virocatch-assets/
+data/playback/*
+!data/playback/.gitkeep
+data/references/*
+!data/references/.gitkeep

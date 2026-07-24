@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MODE="${1:-}"
+DEVICE="${DEVICE:-MS00000}"
+RUN_NAME="${RUN_NAME:-playback_test}"
+OUTPUT_ROOT="${OUTPUT_ROOT:-${REPO_ROOT}/runs/${RUN_NAME}}"
+PROFILE="${PROFILE:-deployment}"
+
+case "${PROFILE}" in
+    deployment|benchmark-test21-test22-v1)
+        ;;
+    *)
+        echo "Unknown profile: ${PROFILE}" >&2
+        echo "Supported profiles: deployment, benchmark-test21-test22-v1" >&2
+        exit 2
+        ;;
+esac
+
+case "${MODE}" in
+    minimap)
+        if [[ "${PROFILE}" == "benchmark-test21-test22-v1" ]]; then
+            DEFAULT_TOML="${REPO_ROOT}/configs/benchmarks/benchmark-test21-test22-v1/test21_minimap.toml"
+        else
+            DEFAULT_TOML="${REPO_ROOT}/configs/readfish_minimap_control.toml"
+        fi
+        ;;
+    virocatch)
+        if [[ "${PROFILE}" == "benchmark-test21-test22-v1" ]]; then
+            DEFAULT_TOML="${REPO_ROOT}/configs/benchmarks/benchmark-test21-test22-v1/test22_virocatch.toml"
+        else
+            DEFAULT_TOML="${REPO_ROOT}/configs/readfish_virocatch_hybrid_control.toml"
+        fi
+        ;;
+    *)
+        echo "Usage: $0 {minimap|virocatch}" >&2
+        exit 2
+        ;;
+esac
+TOML="${TOML:-${DEFAULT_TOML}}"
+
+READFISH_OUTPUT="${OUTPUT_ROOT}/readfish_outputs"
+mkdir -p "${READFISH_OUTPUT}"
+
+if [[ ! -f "${TOML}" ]]; then
+    echo "Configuration does not exist: ${TOML}" >&2
+    exit 1
+fi
+
+if [[ "${PROFILE}" == "benchmark-test21-test22-v1" ]] \
+    && [[ ! -d "${REPO_ROOT}/.virocatch-assets/benchmark-test21-test22-v1" ]]; then
+    echo "Private benchmark bundle is not prepared." >&2
+    echo "Run: python scripts/prepare_benchmark_bundle.py /path/to/benchmark-test21-test22-v1" >&2
+    exit 1
+fi
+
+# readfish resolves mapper inputs relative to its working directory. These
+# links keep repository-relative configuration paths valid while logs remain
+# isolated in the run directory.
+for path in assets configs .virocatch-assets; do
+    if [[ -e "${REPO_ROOT}/${path}" && ! -e "${READFISH_OUTPUT}/${path}" ]]; then
+        ln -s "${REPO_ROOT}/${path}" "${READFISH_OUTPUT}/${path}"
+    fi
+done
+
+echo "Mode: ${MODE}"
+echo "Profile: ${PROFILE}"
+echo "Device: ${DEVICE}"
+echo "Experiment: ${RUN_NAME}"
+echo "TOML: ${TOML}"
+echo "Output: ${READFISH_OUTPUT}"
+echo "Start MinKNOW playback first; this command waits for sequencing readiness."
+
+cd "${READFISH_OUTPUT}"
+readfish targets \
+    --device "${DEVICE}" \
+    --experiment-name "${RUN_NAME}" \
+    --toml "${TOML}" \
+    --log-file "${RUN_NAME}_readfish.log"

@@ -1,0 +1,5 @@
+Sample name,BC_playback
+target-mixture-low,10
+target-mixture-medium,11
+target-mixture-high,12
+negative-control,22

@@ -9,9 +9,12 @@ The ViroCatch readfish mode applies:
 1. ViroCatch-tuned minimap2 first.
 2. ViroCatch CNN fallback for reads that do not pass the minimap2 rule.
 
-This repository contains the ViroCatch Python code, readfish patch files, example readfish TOML, and helper scripts for installation and playback use.
+This repository contains the ViroCatch Python code, readfish patch files,
+minimap-only and hybrid readfish configurations, playback helpers, and the
+post-run analysis workflow.
 
-> Status: private development repository. Validate with MinKNOW playback before any live sequencing run.
+> Status: research software. Validate with MinKNOW playback before any live
+> sequencing run.
 
 ## Repository Layout
 
@@ -22,8 +25,10 @@ ViroCatch/
 ├── readfish_plugin/           # Patched readfish files and virocatch plugin wrapper
 ├── configs/                   # Example readfish and model configs
 ├── scripts/                   # Install/validate/playback helper scripts
+├── analysis/                  # Corrected-AEF and comparison analysis
 ├── docs/                      # Detailed usage notes
-└── assets/                    # Placeholder locations for final model/index assets
+├── assets/                    # External model/index/target locations
+└── data/                      # External playback/reference data locations
 ```
 
 ## Requirements
@@ -62,7 +67,7 @@ If readfish cannot connect to Dorado, see [docs/troubleshooting.md](docs/trouble
 Create the conda environment:
 
 ```bash
-git clone https://github.com/Ryan-Jaya/ViroCatch.git
+git clone <repository-url> ViroCatch
 cd ViroCatch
 conda env create -f environment.yml
 ```
@@ -164,15 +169,47 @@ ml_config = "configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_f
 ml_config_root = "."
 ```
 
-## Playback Workflow
+## Reproducibility Workflow
+
+Start with the complete fresh-machine checklist:
+
+- [Fresh machine deployment](docs/fresh_machine_deployment.md)
+- [Playback run guide](docs/playback_run_guide.md)
+- [Private Test 21/22 benchmark](docs/internal_benchmark_test21_test22.md)
+- [Analysis guide](analysis/README.md)
+- [Data and asset policy](docs/reproducibility_data.md)
+- [Tested environment](docs/tested_environment.md)
+
+The private benchmark guide uses an external, checksum-verified bundle and
+does not place restricted data in Git. The default playback commands below
+use the separate public deployment profile.
+
+After installing the runtime and placing the external assets, generate the
+minimap-only target file and validate both configurations:
 
 ```bash
 conda activate virocatch
 cd /path/to/ViroCatch
+python scripts/build_targets_from_index.py
 bash scripts/validate_readfish_virocatch.sh
+readfish validate configs/readfish_minimap_control.toml
 ```
 
-Start MinKNOW playback using the desired FAST5/POD5 input, then run the usual `readfish targets` command for your MinKNOW setup.
+Run the same playback dataset twice, once per condition:
+
+```bash
+RUN_NAME=minimap_playback bash scripts/run_readfish_playback.sh minimap
+RUN_NAME=virocatch_playback bash scripts/run_readfish_playback.sh virocatch
+```
+
+Start each MinKNOW playback in the GUI before its corresponding command. Do
+not run both conditions simultaneously.
+
+Generate the two individual analyses and their comparison:
+
+```bash
+python analysis/run_pair.py --help
+```
 
 ## Troubleshooting
 

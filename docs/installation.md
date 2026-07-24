@@ -7,7 +7,7 @@ These instructions create a conda environment named `virocatch` with readfish 20
 Clone the repository and create the environment:
 
 ```bash
-git clone https://github.com/Ryan-Jaya/ViroCatch.git
+git clone <repository-url> ViroCatch
 cd ViroCatch
 conda env create -f environment.yml
 ```
