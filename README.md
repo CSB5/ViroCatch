@@ -34,6 +34,7 @@ ViroCatch/
 ## Requirements
 
 - Linux workstation with MinKNOW playback/live sequencing support
+- Conda-compatible environment manager; Miniforge is recommended
 - Python 3.10
 - `readfish` 2024.3.0
 - MinKNOW with Dorado basecall server installed separately from this conda environment
@@ -43,6 +44,11 @@ ViroCatch/
 
 The recommended conda environment name is `virocatch`. The name itself is not hard-coded; the important requirement is that `readfish`, ViroCatch, and their dependencies are installed in the same active environment.
 
+If `conda` is not installed, install
+[Miniforge](https://github.com/conda-forge/miniforge#unix-like-platforms-macos-linux--wsl)
+before continuing. Install it on a filesystem with enough space for the
+environment.
+
 ## MinKNOW/Dorado Prerequisite
 
 For playback or live adaptive sampling, ViroCatch/readfish connects to the Dorado basecall server created by MinKNOW. Dorado is not installed by `environment.yml`.
@@ -50,8 +56,7 @@ For playback or live adaptive sampling, ViroCatch/readfish connects to the Dorad
 Before running `readfish validate` or `readfish targets`, check that the Dorado service and socket exist:
 
 ```bash
-systemctl status doradod.service
-ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
+bash scripts/check_minknow_dorado.sh
 ```
 
 The example TOML expects this socket:
@@ -84,6 +89,10 @@ Install the readfish/ONT runtime packages:
 ```bash
 python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
 ```
+
+`mappy=2.30` is installed as a prebuilt Bioconda package by
+`environment.yml`. It is intentionally not installed from PyPI because its
+source distribution can fail to build in pip's isolated build environment.
 
 Install the ViroCatch Python package in editable mode:
 
@@ -126,7 +135,16 @@ bash scripts/validate_readfish_virocatch_no_dorado.sh
 Then validate the full Dorado playback/live TOML on a MinKNOW machine with the Dorado socket running:
 
 ```bash
+bash scripts/check_minknow_dorado.sh
 bash scripts/validate_readfish_virocatch.sh
+```
+
+For the private Test 21/22 profile, prepare the external bundle and run its
+combined validation:
+
+```bash
+python scripts/prepare_benchmark_bundle.py /path/to/benchmark-test21-test22-v1
+bash scripts/validate_benchmark_profile.sh
 ```
 
 ## Important Configuration
@@ -159,6 +177,19 @@ Use `inference_precision = "fp16"` on CUDA-capable GPUs to reduce CNN inference 
 ## Assets
 
 The final model checkpoint and minimap2 index should be placed under `assets/` when they are ready. They are not committed yet. See [assets/README.md](assets/README.md).
+
+When exporting a newly trained checkpoint, generate its path-free runtime YAML
+instead of manually entering taxonomy dimensions:
+
+```bash
+python scripts/build_runtime_model_config.py \
+  --training-config /path/to/training_config.yaml \
+  --checkpoint /path/to/model.ckpt \
+  --output assets/models/model_runtime.yaml
+```
+
+The script reads the species, genus, and family head sizes from the checkpoint.
+See [docs/model_and_index_assets.md](docs/model_and_index_assets.md).
 
 The default TOML uses these repository-relative paths. Add the final assets at these locations before running ViroCatch:
 

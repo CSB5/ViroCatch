@@ -16,6 +16,8 @@ min_chunks = 1
 max_chunks = 1
 targets = "assets/targets/viral_targets.csv"
 
+virus = "stop_receiving"
+non_virus = "unblock"
 single_on = "stop_receiving"
 multi_on = "stop_receiving"
 single_off = "unblock"
@@ -32,6 +34,8 @@ min_chunks = 1
 max_chunks = 1
 targets = "assets/targets/viral_targets.csv"
 
+virus = "stop_receiving"
+non_virus = "unblock"
 single_on = "stop_receiving"
 multi_on = "stop_receiving"
 single_off = "unblock"

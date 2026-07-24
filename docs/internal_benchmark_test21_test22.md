@@ -25,28 +25,57 @@ The benchmark profile deliberately uses:
 - the same mappy-rs index in Test 21 and Test 22;
 - the target CSV in Test 21 only;
 - the CNN checkpoint and model configuration in Test 22 only;
+- an inference-only model configuration containing the taxonomy-head counts
+  recovered from the checkpoint, so no training metadata is required;
 - the historical Test 22 thresholds `0.76`, `0.16`, `0.04`, `0.01`, `0.01`.
 
 ## Validate the runtime
 
 ```bash
 conda activate virocatch
-bash scripts/install_readfish_virocatch_patch.sh
-readfish validate \
-  configs/benchmarks/benchmark-test21-test22-v1/test21_minimap.toml
-readfish validate \
-  configs/benchmarks/benchmark-test21-test22-v1/test22_virocatch.toml
+export PYTHONNOUSERSITE=1
+bash scripts/validate_benchmark_profile.sh
 ```
 
 The ViroCatch validation must select CUDA. A CPU fallback is not equivalent to
 the historical real-time condition.
+
+`validate_benchmark_profile.sh` regenerates `test22_model_runtime.yaml` from
+the committed `test22_model_training.yaml` and the private checkpoint, then
+requires an exact match before Readfish validation. This exercises the same
+export path intended for future deployment models; taxonomy counts are never
+entered manually.
+
+If the preflight reports missing group membership, run:
+
+```bash
+sudo usermod -a -G minknow "$USER"
+sudo reboot
+```
+
+Reconnect after the reboot and activate the environment again. If membership
+is active but the socket is not writable, run:
+
+```bash
+bash scripts/check_minknow_dorado.sh --fix-permissions
+```
+
+MinKNOW/Dorado can recreate the socket when its services restart, so rerun the
+preflight after a restart. The helper grants access only to the MinKNOW group;
+do not run readfish with `sudo` and do not make the socket world-writable.
 
 ## Run the paired playback
 
 For each condition, use the bundle's `playback/source.fast5`, a two-hour loop,
 the `MS00000` simulated position, and the FAST basecalling model recorded in
 `manifests/experiment.json`. Start a fresh MinKNOW playback immediately before
-each readfish command.
+each readfish command. Wait until the MinKNOW UI reports that the playback
+protocol is sequencing before launching readfish. The readfish readiness
+timeout does not cover the absence of an active protocol.
+
+Use a new `RUN_NAME` and `OUTPUT_ROOT` for every attempt. If an attempt fails,
+retain its directory for diagnosis and use a suffix such as `_retry1`; do not
+mix a retry with an earlier run's logs.
 
 Test 21:
 
@@ -70,6 +99,12 @@ Set MinKNOW's output location to the large persistent SSD, not the root drive.
 After each playback finishes, link its final MinKNOW run directory at
 `runs/<condition>/playback_outputs/FINAL_RUN_FOLDER`.
 
+MinKNOW may nest that directory as
+`EXPERIMENT/EXPERIMENT/TIMESTAMP_POSITION_RUNID`. The final directory is the
+innermost one containing `sequencing_summary*.txt`, `fastq_pass/`, and
+`fastq_fail/`. The analysis also accepts a parent directory when exactly one
+sequencing summary exists below it.
+
 ## Generate individual and comparison outputs
 
 ```bash
@@ -86,3 +121,49 @@ python analysis/run_pair.py \
 
 Archive the bundle manifest, repository commit, environment capture, run logs,
 individual analysis outputs, and comparison output together.
+
+## Five-minute smoke test
+
+Before the two-hour benchmark, run each condition for five minutes using the
+same source FAST5, position, kit, basecalling model, and playback settings.
+Only the MinKNOW stop time and unique run names should differ. Suggested names
+and output roots are:
+
+```text
+smoke_test21_minimap       runs/smoke_test21_minimap
+smoke_test22_virocatch     runs/smoke_test22_virocatch
+```
+
+Confirm that each smoke run produces a readfish log/TSV and MinKNOW
+sequencing summary/FASTQ output, then run `analysis/run_pair.py` against those
+two smoke outputs. This catches installation, path, permission, and analysis
+problems before the full playback.
+
+## Clean-clone rehearsal
+
+After the smoke test passes and the fixes are committed and pushed, preserve
+the private bundle and smoke outputs outside the repository. Do not erase or
+rebuild the configured machine: its driver, MinKNOW, simulated-device, and
+storage setup are a separate host layer that has already been tested.
+
+Clone the accepted commit into a new directory and create a new conda
+environment so no source files or Python packages are inherited from the
+development checkout:
+
+```bash
+git clone --branch <accepted-branch> --single-branch <repository-url> ViroCatch-clean
+cd ViroCatch-clean
+conda env create --name virocatch-clean -f environment.yml
+conda activate virocatch-clean
+export PYTHONNOUSERSITE=1
+python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
+python -m pip install -e .
+python scripts/prepare_benchmark_bundle.py /path/to/benchmark-test21-test22-v1
+bash scripts/validate_benchmark_profile.sh
+bash scripts/validate_all.sh
+```
+
+Then repeat the two five-minute smoke playbacks and paired analysis from this
+clean checkout. This retests the repository and Python environment without
+redownloading restricted data or discarding diagnostic outputs. Reprovisioning
+another machine would be a stronger, separate host-image test.

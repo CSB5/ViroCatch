@@ -1,0 +1,23 @@
+model:
+  name: dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train
+  type: dna_cnn_ani_oe
+  max_len: 1000
+  vocab_size: 5
+  embedding_dim: 32
+  channels: 896
+  kernel_size: 31
+  num_blocks: 8
+  dropout: 0.15
+  hidden_dim: 320
+  binary_loss_weight: 1.0
+  genus_loss_weight: 0.25
+  family_loss_weight: 0.15
+  species_loss_weight: 0.05
+  oe_entropy_weight: 0.02
+  taxonomy_warmup_epochs: 5
+  label_smoothing: 0.01
+data:
+  runtime_taxonomy_counts:
+    num_species: 437
+    num_genus: 110
+    num_family: 41

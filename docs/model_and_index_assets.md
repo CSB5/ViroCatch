@@ -30,3 +30,30 @@ After download:
 (cd assets && sha256sum -c checksums.sha256)
 python scripts/build_targets_from_index.py
 ```
+
+## Create a deployment model configuration
+
+Do not manually copy training metadata paths or calculate taxonomy-head counts.
+After training finishes, generate a self-contained inference configuration
+directly from the training YAML and checkpoint:
+
+```bash
+python scripts/build_runtime_model_config.py \
+  --training-config /path/to/training_config.yaml \
+  --checkpoint /path/to/model.ckpt \
+  --output assets/models/model_runtime.yaml
+```
+
+The generated YAML contains only the model architecture and:
+
+```yaml
+data:
+  runtime_taxonomy_counts:
+    num_species: ...
+    num_genus: ...
+    num_family: ...
+```
+
+The values come from the checkpoint taxonomy-head tensor shapes, so they
+cannot be forgotten or guessed. The ViroCatch readfish plugin also infers
+these values from the checkpoint when an older runtime YAML omits them.

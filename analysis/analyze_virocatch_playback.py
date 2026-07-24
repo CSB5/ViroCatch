@@ -778,6 +778,10 @@ def write_manifest(
         "adaptive_condition": args.adaptive_condition,
         "adaptive_label": args.adaptive_label,
         "classified_modes": sorted(VIROCATCH_CLASSIFIED_MODES),
+        "channel_counts_basis": (
+            "unique channels observed in the readfish TSV; a configured channel "
+            "with no readfish record is absent"
+        ),
         "channel_counts": {str(condition): int(count) for condition, count in pd.Series(channel_conditions).value_counts().items()},
     }
     (Path(paths["output_dir"]) / "analysis_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

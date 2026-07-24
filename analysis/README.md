@@ -19,10 +19,20 @@ python analysis/run_pair.py \
   --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
 ```
 
-The playback directories must contain exactly one sequencing summary and the
-`fastq_pass`/`fastq_fail` trees. The readfish directories must contain exactly
-one readfish TSV and may contain one readfish log and mapper PAF.
+Each playback path may be the final MinKNOW run directory or a parent
+experiment directory, but it must contain exactly one sequencing summary
+below it. MinKNOW commonly nests the final directory as
+`EXPERIMENT/EXPERIMENT/TIMESTAMP_POSITION_RUNID`; the innermost directory
+contains the sequencing summary and `fastq_pass`/`fastq_fail` trees. Each
+readfish path must contain exactly one readfish TSV and may contain one
+readfish log and mapper PAF.
 
 The analysis writes large per-read truth caches. Keep `runs/` outside Git.
 Use `--rebuild-truth-cache` when the reference, MAPQ threshold, or classifier
 inputs change.
+
+`channel_counts` in each analysis manifest counts unique channels observed in
+the readfish TSV, not configured channels. A short playback can therefore
+report 255 control channels when one configured control channel produced no
+readfish record. Confirm that the same channel also has no sequencing-summary
+read before accepting the difference.

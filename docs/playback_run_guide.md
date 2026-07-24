@@ -22,12 +22,11 @@ readfish validate configs/readfish_minimap_control.toml
 Confirm Dorado socket permissions if validation hangs at caller initialization:
 
 ```bash
-ls -ld /var/lib/minknow/data/.dorado
-ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
+bash scripts/check_minknow_dorado.sh
 ```
 
-Do not make the socket world-writable. Correct the MinKNOW group membership or
-service ownership according to the installed MinKNOW package.
+The helper prints the group-membership or permission correction when needed.
+Do not run readfish with `sudo` or make the socket world-writable.
 
 ## Run the minimap-only control
 
@@ -39,8 +38,11 @@ OUTPUT_ROOT="$PWD/runs/minimap" \
 bash scripts/run_readfish_playback.sh minimap
 ```
 
-Start MinKNOW playback in the GUI immediately before the command. Use a unique
-output directory and wait for both MinKNOW and readfish to finish.
+Start MinKNOW playback in the GUI first and wait until the UI reports
+`Sequencing` and its timer is advancing. Readfish creates its MinKNOW client
+before its readiness wait; launching it before an active protocol can produce
+`KeyError: 'short_strand'`. Use a unique output directory and wait for both
+MinKNOW and readfish to finish.
 
 ## Run ViroCatch
 

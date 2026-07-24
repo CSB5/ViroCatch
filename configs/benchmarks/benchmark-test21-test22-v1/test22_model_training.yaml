@@ -1,0 +1,164 @@
+project:
+  seed: 42
+  name: ani_checkv_fast_dna_cnn_oe_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train
+model:
+  name: dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train
+  type: dna_cnn_ani_oe
+  max_len: 1000
+  vocab_size: 5
+  embedding_dim: 32
+  channels: 896
+  kernel_size: 31
+  num_blocks: 8
+  dropout: 0.15
+  hidden_dim: 320
+  binary_loss_weight: 1.0
+  genus_loss_weight: 0.25
+  family_loss_weight: 0.15
+  species_loss_weight: 0.05
+  oe_entropy_weight: 0.02
+  taxonomy_warmup_epochs: 5
+  label_smoothing: 0.01
+data:
+  minimap2_config: configs/minimap2_ani_checkv_fast_shortprefix_benchmark.yaml
+  metadata_dir: data/minimap2_ani_checkv_fast_benchmark/metadata
+  reads_dir: data/minimap2_ani_checkv_fast_benchmark/reads_200_1000
+  manifest_dir: data/minimap2_ani_checkv_fast_benchmark/ml_oe/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train
+  human_viruses_csv: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/human_infecting_viruses_curated_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+  selected_genomes_csv: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/checkv_ani_selected_genomes_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+  split_assignments: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/checkv_fast_split_assignments_no_betacoronavirus_pandemicum_with_human_host_herpes.tsv
+  viral_validation_truth: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/viral_validation_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+  negative_validation_truth: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/negative_validation_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+  negative_test_truth: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/negative_test_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+  reuse_human_negative_for_train_val: true
+  prefix_lengths:
+  - 200
+  - 400
+  - 600
+  - 800
+  - 1000
+  num_reads_per_epoch: 100000
+  training_viral_fraction: 0.7
+  training_prefix_length_weights:
+    200: 0.2
+    400: 0.2
+    600: 0.2
+    800: 0.2
+    1000: 0.2
+  background_training_mix:
+    bacteria: 0.35
+    phage: 0.25
+    other_virus: 0.2
+    human: 0.1
+    fungi: 0.05
+    plant_virus: 0.05
+  min_read_length: 200
+  max_read_length: 1000
+  negative_val_fraction: 0.1
+  val_negative_prefixes_per_group: 1500
+  val_max_positive_prefixes: 10000
+  index_cache_dir: data/minimap2_ani_checkv_fast_benchmark/ml_oe/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train/fasta_indexes
+  random_reverse_complement: true
+  error_rate_profile:
+    mode: uniform_identity
+    identity_min: 0.91
+    identity_max: 0.96
+    substitution_fraction: 0.57
+    insertion_fraction: 0.215
+    deletion_fraction: 0.215
+  dataset_truth_paths:
+    viral_validation_fast: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/viral_validation_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+    viral_test_fast: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/viral_test_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+    negative_validation_fast: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/negative_validation_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+    negative_test_fast: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/negative_test_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+    wastewater_mixture_fast: data/minimap2_ani_checkv_fast_benchmark/metadata_training_variants/no_betacoronavirus_pandemicum_with_herpes_train/wastewater_mixture_fast_truth_no_betacoronavirus_pandemicum_with_human_host_herpes.csv
+training:
+  seed: 42
+  epochs: 2000
+  min_epochs: 500
+  batch_size: 512
+  num_workers: 8
+  learning_rate: 0.0005
+  lr_scheduler: warmup_cosine
+  warmup_epochs: 25
+  min_learning_rate_fraction: 0.05
+  weight_decay: 0.0001
+  precision: bf16-mixed
+  accelerator: gpu
+  devices: 2
+  strategy: ddp
+  use_distributed_sampler: false
+  sync_dist_metrics: false
+  rank_zero_only_metrics: false
+  matmul_precision: medium
+  persistent_workers: true
+  num_sanity_val_steps: 0
+  gradient_clip_val: 1.0
+  monitor: val_br99_overall_score
+  monitor_mode: max
+  save_top_k: 1
+  save_last: true
+  early_stopping_patience: 0
+  log_every_n_steps: 25
+evaluation:
+  batch_size: 1024
+  min_background_rejection: 0.99
+  comparison_background_rejections:
+  - 0.95
+  - 0.9
+  adaptive_score_prefix_weights:
+    200: 0.2
+    400: 0.3
+    600: 0.2
+    800: 0.18
+    1000: 0.12
+  selection_prefixes:
+  - 200
+  - 400
+  - 600
+  - 800
+  - 1000
+  minimap2_recall_baseline:
+    200: 0.703297
+    400: 0.815488
+    600: 0.859496
+    800: 0.902538
+    1000: 0.928419
+  threshold_grid_ranges:
+  - start: 0.0
+    stop: 0.8
+    step: 0.01
+  - start: 0.801
+    stop: 0.999
+    step: 0.001
+wandb:
+  enabled: true
+  project: virocatch-training
+  entity: virocatch
+  name: dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train_seed42
+  group: checkv_fast_stress_robust_2k_no_betacoronavirus_pandemicum_with_herpes_train
+  tags:
+  - checkv_fast
+  - shortprefix
+  - cnn_alone
+  - dna_only
+  - adaptive_sampling
+  - br99
+  - two_thousand_epochs
+  - two_gpu
+  - stress
+  - longrf
+  - evalprefix
+  - fastnoise
+  - batch512
+  - sqrt_lr
+  - reads100k
+  - width896
+  - variant_cnn
+  - sqrt_lr_2gpu
+  - lr5e-4
+  - hpc
+  - no_betacoronavirus_pandemicum
+  - with_human_host_herpes_positive
+outputs:
+  root: outputs/ml_ani_checkv_fast/dna_oe_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_no_betacoronavirus_pandemicum_with_herpes_train

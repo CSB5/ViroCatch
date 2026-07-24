@@ -299,7 +299,9 @@ def plot_combined_aef(
     plt.yticks(fontsize=TICK_LABEL_FONTSIZE)
     plt.gca().set_axisbelow(True)
     plt.grid(True, alpha=0.25, linewidth=0.8)
-    plt.legend(fontsize=LEGEND_FONTSIZE)
+    handles, labels = plt.gca().get_legend_handles_labels()
+    if handles:
+        plt.legend(handles, labels, fontsize=LEGEND_FONTSIZE)
     save_figure(output_path, dpi)
     return final_values
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PYTHONNOUSERSITE=1
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-}"
@@ -55,6 +56,8 @@ if [[ "${PROFILE}" == "benchmark-test21-test22-v1" ]] \
     exit 1
 fi
 
+bash "${REPO_ROOT}/scripts/check_minknow_dorado.sh"
+
 # readfish resolves mapper inputs relative to its working directory. These
 # links keep repository-relative configuration paths valid while logs remain
 # isolated in the run directory.
@@ -70,7 +73,9 @@ echo "Device: ${DEVICE}"
 echo "Experiment: ${RUN_NAME}"
 echo "TOML: ${TOML}"
 echo "Output: ${READFISH_OUTPUT}"
-echo "Start MinKNOW playback first; this command waits for sequencing readiness."
+echo "MinKNOW playback must already be running before this command starts."
+echo "Wait until the MinKNOW UI reports that the protocol is sequencing."
+echo "The readfish readiness timeout applies only after an active protocol is available."
 
 cd "${READFISH_OUTPUT}"
 readfish targets \

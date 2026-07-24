@@ -16,7 +16,7 @@ Use a supported Ubuntu x86-64 release with:
 
 The historical run used Ubuntu 22.04. A clean reproduction candidate has also
 been provisioned on Ubuntu 24.04 with 16 CPU threads, 64 GiB RAM, a Tesla T4,
-a 100 GB root drive, and a separate 500 GB persistent SSD. Keep the downloaded
+a 100 GB root drive, and a separate 500 GB data SSD. Keep the downloaded
 bundle, MinKNOW outputs, readfish outputs, and analysis caches on the large
 SSD; the root drive is for the operating system and applications.
 
@@ -62,11 +62,25 @@ After installation, reboot and verify:
 ```bash
 systemctl status minknow.service
 systemctl status doradod.service
-ls -l /var/lib/minknow/data/.dorado/dorado-basecall-server.sock
 nvidia-smi
 ```
 
+MinKNOW must be able to authenticate the interactive account:
+
+```bash
+sudo usermod -a -G minknow "$USER"
+sudo reboot
+```
+
+After reconnecting, confirm that `id` lists `minknow`. Repository installation
+below provides a preflight for the Dorado socket.
+
 ## 3. Install ViroCatch
+
+Install a Conda-compatible environment manager first. Miniforge is the tested
+option; follow its
+[official Unix installation instructions](https://github.com/conda-forge/miniforge#unix-like-platforms-macos-linux--wsl)
+and place it on a filesystem with sufficient space.
 
 ```bash
 git clone <repository-url> ViroCatch
@@ -77,6 +91,7 @@ export PYTHONNOUSERSITE=1
 python -m pip install --no-cache-dir -r requirements-runtime.txt
 python -m pip install -e .
 bash scripts/install_readfish_virocatch_patch.sh
+bash scripts/check_minknow_dorado.sh
 ```
 
 Place the external inputs as described in
@@ -128,7 +143,9 @@ Run the paired analysis shown in `analysis/README.md`. Acceptance requires:
 
 - both runs have a sequencing summary, FASTQ trees, readfish TSV, and log;
 - the two manifests point to the same truth-reference checksum;
-- channel counts are 256 adaptive and 256 control for the expected layout;
+- the configured layout is 256 adaptive and 256 control; manifest counts are
+  unique channels observed in the readfish TSV and may be lower only when the
+  missing configured channel also has no sequencing-summary read;
 - comparison plots and `aef_comparison_summary.csv` are produced;
 - no unhandled tracebacks or missing-file warnings occur;
 - the environment and input checksums are archived with the output.
@@ -137,3 +154,53 @@ The repository environment files pin the readfish/MinKNOW-facing packages but
 do not constitute a cross-platform binary lock. After the first successful
 clean-machine run, publish the generated `conda_explicit.txt` for the matching
 Linux platform alongside a machine image identifier.
+
+## RONIN/Ubuntu 24.04 notes from the clean-machine test
+
+These are host-provisioning notes, not ViroCatch runtime requirements:
+
+- A 100 GB root drive plus a separately mounted 500 GB SSD worked. Keep the
+  repository, conda installation, private bundle, runs, and analyses on the
+  large SSD. Verify it with `lsblk` and `df -hT`; do not assume an attached
+  volume is mounted. Check the RONIN deletion policy before treating a drive
+  as durable, and do not store the only copy on ephemeral instance NVMe.
+- On the tested AWS GPU host, the distribution-packaged server driver was more
+  reliable than the standalone NVIDIA GRID `.run` installer. Use
+  `ubuntu-drivers list --gpgpu` to choose an available server branch, install
+  it with `sudo ubuntu-drivers install --gpgpu nvidia:<branch>-server`, reboot,
+  and require a successful `nvidia-smi`. The tested branch was `580-server`;
+  package availability can change.
+- RONIN Link's installer was stored under `/tmp`, while `/tmp` was mounted
+  `noexec`. Running its shell entry point with `bash` bypassed the entry-point
+  error, but the nested GRID `.run` installer still failed. Install the Ubuntu
+  driver through APT as above rather than weakening `/tmp` permissions.
+- A slow DCV client does not imply that the session failed. Check
+  `sudo dcv list-sessions`, `sudo dcv list-connections <session>`,
+  `systemctl is-active dcvserver`, and
+  `systemctl is-active display-manager` before reinstalling DCV.
+
+If the standalone MinKNOW installation does not expose simulated position
+`MS00000`, create a systemd override:
+
+```bash
+sudo systemctl edit minknow.service
+```
+
+Enter:
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/opt/ont/minknow/bin/mk_manager_svc --simulated-integrated-devices 1
+```
+
+Then apply it:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart minknow.service
+systemctl show minknow.service -p ExecStart
+```
+
+Do this only for a playback host. It changes MinKNOW service configuration and
+briefly stops any active protocol.

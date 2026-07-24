@@ -1,6 +1,5 @@
 readfish==2024.3.0
 readfish_summarise==0.2.7
-mappy==2.30
 mappy-rs==0.0.7
 minknow_api==6.10.1
 ont-pybasecall-client-lib==7.13.6

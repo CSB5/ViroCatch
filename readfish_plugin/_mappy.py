@@ -76,6 +76,7 @@ class _Aligner(AlignerABC):
 
             from viral_poc.ml_ani_benchmark import AniBinaryLightningModule
             from viral_poc.ml_features import tensorize_batch
+            from viral_poc.runtime_config import ensure_runtime_taxonomy_counts
 
             self.virocatch_fn_idx_in = self.aligner_params["fn_idx_in"]
             self.virocatch_preset = self.aligner_params.get("preset", "sr")
@@ -116,6 +117,19 @@ class _Aligner(AlignerABC):
             with open(self.virocatch_ml_config, "r", encoding="utf-8") as handle:
                 self.virocatch_config = yaml.safe_load(handle)
             self.virocatch_config = self._resolve_virocatch_config_paths(self.virocatch_config)
+            (
+                self.virocatch_config,
+                runtime_taxonomy_counts,
+                inferred_taxonomy_counts,
+            ) = ensure_runtime_taxonomy_counts(
+                self.virocatch_config,
+                self.virocatch_checkpoint,
+            )
+            if inferred_taxonomy_counts:
+                self.logger.info(
+                    "Inferred runtime taxonomy counts from checkpoint: %s",
+                    runtime_taxonomy_counts,
+                )
             self.virocatch_autocast_dtype = self._resolve_virocatch_autocast_dtype()
 
             self.virocatch_tensorize_batch = tensorize_batch

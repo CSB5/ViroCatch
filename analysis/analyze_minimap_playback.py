@@ -177,12 +177,12 @@ def parse_classifier_target_contigs(
 def find_one(root: Path, patterns: Sequence[str], label: str, required: bool = True) -> Path | None:
     matches: list[Path] = []
     for pattern in patterns:
-        matches.extend(root.glob(pattern))
+        matches.extend(root.rglob(pattern))
     matches = sorted({path.resolve() for path in matches if path.is_file()})
     if not matches and not required:
         return None
     if len(matches) != 1:
-        raise FileNotFoundError(f"Expected one {label} under {root}, found {len(matches)}: {matches}")
+        raise FileNotFoundError(f"Expected one {label} below {root}, found {len(matches)}: {matches}")
     return matches[0]
 
 
@@ -202,8 +202,8 @@ def resolve_inputs(args: argparse.Namespace) -> dict[str, Path | None]:
         readfish_dir, ["mapped_chunks*.paf"], "online minimap PAF", required=False
     )
     paths = {
-        "playback_dir": playback_dir,
-        "readfish_dir": readfish_dir,
+        "playback_dir": sequencing_summary.parent,
+        "readfish_dir": readfish_tsv.parent,
         "sequencing_summary": sequencing_summary,
         "readfish_tsv": readfish_tsv,
         "readfish_log": readfish_log,
@@ -1183,6 +1183,10 @@ def write_manifest(
         "plot_pseudocount_aef": args.plot_pseudocount_aef,
         "adaptive_condition": args.adaptive_condition,
         "adaptive_label": args.adaptive_label,
+        "channel_counts_basis": (
+            "unique channels observed in the readfish TSV; a configured channel "
+            "with no readfish record is absent"
+        ),
         "channel_counts": {str(condition): int(count) for condition, count in pd.Series(channel_conditions).value_counts().items()},
     }
     (output_dir / "analysis_manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
