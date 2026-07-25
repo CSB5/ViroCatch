@@ -98,11 +98,8 @@ Place the external inputs as described in
 [`reproducibility_data.md`](reproducibility_data.md), then:
 
 ```bash
-python scripts/build_targets_from_index.py
 bash scripts/validate_readfish_virocatch_no_dorado.sh
-readfish validate configs/readfish_minimap_control_no_dorado.toml
 bash scripts/validate_readfish_virocatch.sh
-readfish validate configs/readfish_minimap_control.toml
 bash scripts/validate_all.sh
 ```
 
@@ -114,24 +111,24 @@ Do not substitute the default public deployment assets.
 Validation must report CUDA for the hybrid condition. A CPU fallback changes
 latency and is not equivalent to the benchmark.
 
-## 4. Run the paired playback
+## 4. Run ViroCatch
 
-Use the same immutable source signal and MinKNOW settings for both conditions.
-Run them sequentially:
+Validate with playback before using ViroCatch on a live biological sample.
+Start the playback or live protocol in MinKNOW and wait until the UI reports
+`Sequencing` and its timer is advancing. Then run:
 
-1. Start MinKNOW playback for the minimap-only condition.
-2. Run
-   `RUN_NAME=minimap_playback bash scripts/run_readfish_playback.sh minimap`.
-3. Wait for MinKNOW and readfish to finish and retain all outputs.
-4. Start a fresh MinKNOW playback from the same source signal.
-5. Run
-   `RUN_NAME=virocatch_playback bash scripts/run_readfish_playback.sh virocatch`.
+```bash
+RUN_NAME=virocatch_run \
+OUTPUT_ROOT="$PWD/runs/virocatch" \
+bash scripts/run_readfish_playback.sh virocatch
+```
 
 Record the MinKNOW protocol settings, playback speed, barcode kit, basecalling
 model, randomisation settings, start/end timestamps, repository commit, and
-asset checksums.
+asset checksums. For a live run, also record the flow cell and sample metadata
+required by the study protocol.
 
-Capture the software environment after each accepted run:
+Capture the software environment after the accepted run:
 
 ```bash
 bash scripts/capture_environment.sh runs/environment_capture
@@ -139,16 +136,43 @@ bash scripts/capture_environment.sh runs/environment_capture
 
 ## 5. Analyse and accept
 
-Run the paired analysis shown in `analysis/README.md`. Acceptance requires:
+Run the standalone ViroCatch analysis shown in `analysis/README.md`.
+Acceptance requires:
 
-- both runs have a sequencing summary, FASTQ trees, readfish TSV, and log;
-- the two manifests point to the same truth-reference checksum;
+- the run has a sequencing summary, FASTQ trees, readfish TSV, and log;
+- the manifest records the expected truth-reference checksum;
 - the configured layout is 256 adaptive and 256 control; manifest counts are
   unique channels observed in the readfish TSV and may be lower only when the
   missing configured channel also has no sequencing-summary read;
-- comparison plots and `aef_comparison_summary.csv` are produced;
+- AEF, coverage, classifier/action diagnostics, timing outputs, plots, and the
+  analysis manifest are produced;
 - no unhandled tracebacks or missing-file warnings occur;
 - the environment and input checksums are archived with the output.
+
+## 6. Optional minimap-only baseline
+
+Minimap-only is not required for deployment. Use it only when the experimental
+goal includes measuring ViroCatch against a mapper-only baseline.
+
+Build and validate the minimap-only target configuration:
+
+```bash
+python scripts/build_targets_from_index.py
+readfish validate configs/readfish_minimap_control_no_dorado.toml
+readfish validate configs/readfish_minimap_control.toml
+```
+
+For a controlled comparison, use the same immutable playback signal and
+MinKNOW settings for both conditions, run the conditions sequentially, and
+retain all outputs:
+
+```bash
+RUN_NAME=minimap_playback bash scripts/run_readfish_playback.sh minimap
+RUN_NAME=virocatch_playback bash scripts/run_readfish_playback.sh virocatch
+```
+
+Generate the individual and comparison outputs with `analysis/run_pair.py` as
+shown in `analysis/README.md`.
 
 The repository environment files pin the readfish/MinKNOW-facing packages but
 do not constitute a cross-platform binary lock. After the first successful

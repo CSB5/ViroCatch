@@ -10,8 +10,9 @@ The ViroCatch readfish mode applies:
 2. ViroCatch CNN fallback for reads that do not pass the minimap2 rule.
 
 This repository contains the ViroCatch Python code, readfish patch files,
-minimap-only and hybrid readfish configurations, playback helpers, and the
-post-run analysis workflow.
+hybrid readfish configuration, playback/live-run helpers, and the post-run
+analysis workflow. A minimap-only configuration is also included as an
+optional experimental baseline; it is not required to deploy ViroCatch.
 
 > Status: research software. Validate with MinKNOW playback before any live
 > sequencing run.
@@ -207,6 +208,7 @@ Start with the complete fresh-machine checklist:
 - [Fresh machine deployment](docs/fresh_machine_deployment.md)
 - [Playback run guide](docs/playback_run_guide.md)
 - [Private Test 21/22 benchmark](docs/internal_benchmark_test21_test22.md)
+- [Private fresh-machine acceptance record](docs/internal_reproducibility_acceptance_2026-07-25.md)
 - [Analysis guide](analysis/README.md)
 - [Data and asset policy](docs/reproducibility_data.md)
 - [Tested environment](docs/tested_environment.md)
@@ -215,32 +217,51 @@ The private benchmark guide uses an external, checksum-verified bundle and
 does not place restricted data in Git. The default playback commands below
 use the separate public deployment profile.
 
-After installing the runtime and placing the external assets, generate the
-minimap-only target file and validate both configurations:
+After installing the runtime and placing the external assets, validate the
+ViroCatch configuration:
 
 ```bash
 conda activate virocatch
 cd /path/to/ViroCatch
-python scripts/build_targets_from_index.py
 bash scripts/validate_readfish_virocatch.sh
-readfish validate configs/readfish_minimap_control.toml
 ```
 
-Run the same playback dataset twice, once per condition:
+Start a playback or live sequencing protocol in MinKNOW. Wait until the UI
+reports `Sequencing` and its timer is advancing, then start ViroCatch:
 
 ```bash
-RUN_NAME=minimap_playback bash scripts/run_readfish_playback.sh minimap
-RUN_NAME=virocatch_playback bash scripts/run_readfish_playback.sh virocatch
+RUN_NAME=virocatch_run \
+OUTPUT_ROOT="$PWD/runs/virocatch" \
+bash scripts/run_readfish_playback.sh virocatch
 ```
 
-Start each MinKNOW playback in the GUI before its corresponding command. Do
-not run both conditions simultaneously.
+Despite its historical filename, this helper connects readfish to the active
+MinKNOW protocol and can be used for either playback or a live run. Validate
+with playback before using ViroCatch on a biological sample.
 
-Generate the two individual analyses and their comparison:
+After the protocol and readfish finish, analyse the ViroCatch run:
 
 ```bash
-python analysis/run_pair.py --help
+python analysis/analyze_virocatch_playback.py \
+  --playback-dir runs/virocatch/playback_outputs/FINAL_RUN_FOLDER \
+  --readfish-dir runs/virocatch/readfish_outputs \
+  --output-dir runs/virocatch/analysis \
+  --truth-reference data/references/truth_reference.fasta \
+  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
+  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
 ```
+
+The analysis produces corrected target-fraction AEF over time, viral coverage,
+ViroCatch classifier and action diagnostics, readfish/ViroCatch timing tables
+and plots, and an auditable analysis manifest. Replace the example truth
+reference and analysis groups with those for your experiment.
+
+Minimap-only is useful when evaluating whether ViroCatch improves enrichment
+over the mapper baseline. It is not part of the normal ViroCatch deployment
+path. For a controlled paired comparison, run the same immutable playback
+signal sequentially under both conditions and use `analysis/run_pair.py`; see
+[the playback guide](docs/playback_run_guide.md) and
+[analysis guide](analysis/README.md).
 
 ## Troubleshooting
 

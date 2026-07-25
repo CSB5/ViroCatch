@@ -24,7 +24,8 @@ PyTorch Lightning: 2.6.5
 
 The run log reported CUDA with fp16 autocast.
 
-A fresh Ubuntu 24.04 reproduction candidate has passed the host GPU check with:
+A fresh Ubuntu 24.04 machine completed the private one-hour paired
+reproducibility acceptance with:
 
 ```text
 Machine class: 16 vCPU, 64 GiB RAM, Tesla T4 (15 GiB)
@@ -32,11 +33,15 @@ Kernel: 7.0.0-1007-aws
 NVIDIA driver: 580.173.02
 MinKNOW core: 6.10.12
 Dorado server: 7.13.6
+Repository commit: 55a75433ce865b680b17678cf083f6deebd39dfb
 ```
 
-This only verifies the host and installed components; the paired playback is
-not accepted until `torch.cuda.is_available()`, both readfish validations, both
-playbacks, and the comparison analysis pass.
+Both readfish validations, both one-hour playbacks, CUDA/fp16 ViroCatch
+inference, the two individual analyses, and the paired comparison passed.
+The time-matched AEF comparison against the first hour of the historical runs
+gave Pearson correlations of `0.9945` for minimap-only and `0.9965` for
+ViroCatch. See
+[`internal_reproducibility_acceptance_2026-07-25.md`](internal_reproducibility_acceptance_2026-07-25.md).
 
 Software versions alone are insufficient. Archive the output of
 `scripts/capture_environment.sh`, the machine image identifier, the repository

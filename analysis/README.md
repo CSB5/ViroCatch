@@ -1,11 +1,31 @@
 # Playback analysis
 
-The analysis programs reproduce the corrected target-fraction absolute
-enrichment factor (AEF), coverage, timing, diagnostic, and comparison outputs
-used by the playback benchmark.
+The analysis programs produce corrected target-fraction absolute enrichment
+factor (AEF), coverage, timing, diagnostic, audit, and optional comparison
+outputs.
 
-Use `run_pair.py` to analyse a minimap-only playback and a ViroCatch playback
-together:
+For a normal ViroCatch deployment, analyse the ViroCatch playback or completed
+live run directly:
+
+```bash
+python analysis/analyze_virocatch_playback.py \
+  --playback-dir runs/virocatch/playback_outputs \
+  --readfish-dir runs/virocatch/readfish_outputs \
+  --output-dir runs/virocatch/analysis \
+  --truth-reference data/references/truth_reference.fasta \
+  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
+  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+```
+
+This writes corrected AEF and viral-coverage time series, final summaries,
+classifier-call metrics, policy-action and observed-outcome diagnostics,
+readfish and ViroCatch timing outputs, plots, and `analysis_manifest.json`.
+The truth reference and barcode/species analysis groups must describe the
+actual experiment.
+
+Minimap-only is not required to run or analyse ViroCatch. To benchmark
+ViroCatch against that baseline, use `run_pair.py` to analyse a matched
+minimap-only playback and ViroCatch playback together:
 
 ```bash
 python analysis/run_pair.py \
