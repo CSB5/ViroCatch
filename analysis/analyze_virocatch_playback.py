@@ -58,8 +58,8 @@ def build_parser() -> argparse.ArgumentParser:
 Example:
   %(prog)s --playback-dir RUN_DIR --readfish-dir READFISH_DIR \\
     --output-dir OUTPUT_DIR --truth-reference REFERENCE.fasta \\
-    --analysis-group Enterovirus_68__contig001=barcode10,barcode11 \\
-    --analysis-group Rhinovirus_89__contig001=barcode16,barcode17
+    --analysis-group target_contig_a=barcode01,barcode02 \\
+    --analysis-group target_contig_b=barcode03,barcode04
 """
     parser.set_defaults(adaptive_condition="virocatch", adaptive_label="virocatch", run_label="ViroCatch")
     return parser

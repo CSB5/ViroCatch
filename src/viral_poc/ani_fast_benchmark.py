@@ -209,7 +209,7 @@ CUSTOM_FASTA_SUMMARY_FIELDS = [
 ]
 
 FAST_PAPER_PREFIX_LENGTHS = [200, 400, 800]
-FAST_PAPER_METHOD_ORDER = ["ReadBouncer", "minimap2", "CNN", "ViroCatch"]
+FAST_PAPER_METHOD_ORDER = ["minimap2", "CNN", "ViroCatch"]
 
 PLANT_VIRUS_TERMS = {
     "plant",
@@ -2808,19 +2808,6 @@ def _plot_fast_comparison(
                 hybrid_index_variants=hybrid_index_variants,
             )
         )
-        outputs[f"fig1d{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_viral_recall_readbouncer_heatmap(
-                config,
-                ml_configs,
-                fig_dir / f"fig1d_viral_recall_by_ani_with_readbouncer_heatmap_selected_prefixes{suffix_part}.png",
-                plt,
-                suffix,
-                paper_prefix_lengths,
-                hybrid_results_dir=results_dir,
-                include_hybrid=include_hybrid,
-                hybrid_index_variants=hybrid_index_variants,
-            )
-        )
         outputs[f"fig1d_no_readbouncer{_output_key_suffix(suffix)}"] = str(
             _plot_fast_viral_recall_heatmap(
                 config,
@@ -2832,27 +2819,13 @@ def _plot_fast_comparison(
                 hybrid_results_dir=results_dir,
                 include_hybrid=include_hybrid,
                 hybrid_index_variants=hybrid_index_variants,
-                include_readbouncer_placeholder=False,
                 read_lengths_on_x=True,
                 paper_style=True,
                 save_svg=True,
             )
         )
-        outputs[f"fig1e{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_viral_recall_readbouncer_lines(
-                config,
-                ml_configs,
-                fig_dir / f"fig1e_viral_recall_by_ani_with_readbouncer_lines_selected_prefixes{suffix_part}.png",
-                plt,
-                suffix,
-                paper_prefix_lengths,
-                hybrid_results_dir=results_dir,
-                include_hybrid=include_hybrid,
-                hybrid_index_variants=hybrid_index_variants,
-            )
-        )
         outputs[f"fig1e_no_readbouncer{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_viral_recall_readbouncer_lines(
+            _plot_fast_viral_recall_lines(
                 config,
                 ml_configs,
                 fig_dir / f"fig1e_viral_recall_by_ani_lines_selected_prefixes_no_readbouncer{suffix_part}.png",
@@ -2862,25 +2835,10 @@ def _plot_fast_comparison(
                 hybrid_results_dir=results_dir,
                 include_hybrid=include_hybrid,
                 hybrid_index_variants=hybrid_index_variants,
-                include_readbouncer_placeholder=False,
-            )
-        )
-        outputs[f"fig1f{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_viral_recall_readbouncer_lines(
-                config,
-                ml_configs,
-                fig_dir / f"fig1f_viral_recall_by_ani_with_readbouncer_lines_selected_prefixes_no_values{suffix_part}.png",
-                plt,
-                suffix,
-                paper_prefix_lengths,
-                hybrid_results_dir=results_dir,
-                include_hybrid=include_hybrid,
-                hybrid_index_variants=hybrid_index_variants,
-                annotate_values=False,
             )
         )
         outputs[f"fig1f_no_readbouncer{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_viral_recall_readbouncer_lines(
+            _plot_fast_viral_recall_lines(
                 config,
                 ml_configs,
                 fig_dir / f"fig1f_viral_recall_by_ani_lines_selected_prefixes_no_values_no_readbouncer{suffix_part}.png",
@@ -2891,7 +2849,6 @@ def _plot_fast_comparison(
                 include_hybrid=include_hybrid,
                 hybrid_index_variants=hybrid_index_variants,
                 annotate_values=False,
-                include_readbouncer_placeholder=False,
             )
         )
         outputs[f"fig2{_output_key_suffix(suffix)}"] = str(
@@ -2932,19 +2889,6 @@ def _plot_fast_comparison(
                 hybrid_index_variants=hybrid_index_variants,
             )
         )
-        outputs[f"fig2d{_output_key_suffix(suffix)}"] = str(
-            _plot_fast_background_bars_selected_prefixes(
-                config,
-                ml_configs,
-                fig_dir / f"fig2d_background_rejection_bars_selected_prefixes_with_readbouncer{suffix_part}.png",
-                plt,
-                suffix,
-                paper_prefix_lengths,
-                hybrid_results_dir=results_dir,
-                include_hybrid=include_hybrid,
-                hybrid_index_variants=hybrid_index_variants,
-            )
-        )
         outputs[f"fig2d_no_readbouncer{_output_key_suffix(suffix)}"] = str(
             _plot_fast_background_bars_selected_prefixes(
                 config,
@@ -2956,7 +2900,6 @@ def _plot_fast_comparison(
                 hybrid_results_dir=results_dir,
                 include_hybrid=include_hybrid,
                 hybrid_index_variants=hybrid_index_variants,
-                include_readbouncer_placeholder=False,
             )
         )
         outputs[f"fig2e{_output_key_suffix(suffix)}"] = str(
@@ -3415,15 +3358,11 @@ def _selected_fast_paper_prefixes(rows: list[dict[str, Any]], prefix_lengths: st
 def _fast_viral_recall_heatmap_data(
     rows: list[dict[str, Any]],
     prefix_lengths: str | list[int] | None = None,
-    *,
-    include_readbouncer_placeholder: bool = False,
 ) -> dict[str, Any]:
     prefixes = _selected_fast_paper_prefixes(rows, prefix_lengths) if prefix_lengths is not None else sorted({int(row["prefix_length"]) for row in rows})
     bins = sorted({str(row["ani_bin"]) for row in rows}, key=_bin_sort_key)
     label_order = {label: index for index, label in enumerate(FAST_PAPER_METHOD_ORDER)}
     methods = sorted({_fast_comparison_plot_label(str(row["method"])) for row in rows}, key=lambda label: (label_order.get(label, 99), label))
-    if include_readbouncer_placeholder and "ReadBouncer" not in methods:
-        methods = ["ReadBouncer"] + methods
     by_method: dict[str, dict[tuple[int, str], float]] = {method: {} for method in methods}
     for row in rows:
         prefix = int(row["prefix_length"])
@@ -3470,7 +3409,6 @@ def _plot_fast_viral_recall_heatmap(
     hybrid_results_dir: Path | None = None,
     include_hybrid: bool = False,
     hybrid_index_variants: str | list[str] | None = None,
-    include_readbouncer_placeholder: bool = False,
     read_lengths_on_x: bool = False,
     paper_style: bool = False,
     save_svg: bool = False,
@@ -3486,7 +3424,6 @@ def _plot_fast_viral_recall_heatmap(
     data = _fast_viral_recall_heatmap_data(
         rows,
         selected_prefix_lengths,
-        include_readbouncer_placeholder=include_readbouncer_placeholder,
     )
     methods = data["methods"]
     prefixes = data["prefixes"]
@@ -3534,36 +3471,13 @@ def _plot_fast_viral_recall_heatmap(
         cmap.set_bad("#eeeeee")
     except AttributeError:
         pass
-    real_methods = [method for method in methods if method != "ReadBouncer"]
-    colorbar_method = "ViroCatch" if "ViroCatch" in real_methods else (real_methods[-1] if real_methods else "")
+    colorbar_method = "ViroCatch" if "ViroCatch" in methods else methods[-1]
     x_tick_labels = [f"{prefix} bp" for prefix in prefixes] if read_lengths_on_x else bins
     y_tick_labels = bins if read_lengths_on_x else [f"{prefix} bp" for prefix in prefixes]
     for ax, method in zip(axes[0], methods):
         matrix = np.array(data["matrices"][method], dtype=float)
         if read_lengths_on_x:
             matrix = matrix.T
-        if method == "ReadBouncer":
-            placeholder = np.zeros(matrix.shape, dtype=float)
-            annotations = np.full(matrix.shape, "TBD", dtype=object)
-            sns.heatmap(
-                placeholder,
-                ax=ax,
-                vmin=0.0,
-                vmax=1.0,
-                cmap=sns.color_palette(["#eeeeee"], as_cmap=True),
-                annot=annotations,
-                fmt="",
-                linewidths=0.4,
-                linecolor="white",
-                xticklabels=x_tick_labels,
-                yticklabels=y_tick_labels,
-                cbar=False,
-                annot_kws={"fontsize": annotation_fontsize, "fontweight": "bold", "color": "0.35"},
-            )
-            ax.set_title(method, fontsize=title_fontsize)
-            ax.tick_params(axis="x", rotation=35, labelsize=tick_fontsize)
-            ax.tick_params(axis="y", rotation=0, labelsize=tick_fontsize)
-            continue
         mask = np.isnan(matrix)
         annotations = np.empty(matrix.shape, dtype=object)
         for y_index in range(matrix.shape[0]):
@@ -3606,36 +3520,7 @@ def _plot_fast_viral_recall_heatmap(
     return output
 
 
-def _plot_fast_viral_recall_readbouncer_heatmap(
-    config: dict[str, Any],
-    ml_configs: list[dict[str, Any]],
-    output: Path,
-    plt: Any,
-    suffix: str,
-    selected_prefix_lengths: str | list[int] | None,
-    *,
-    hybrid_results_dir: Path | None = None,
-    include_hybrid: bool = False,
-    hybrid_index_variants: str | list[str] | None = None,
-) -> Path:
-    return _plot_fast_viral_recall_heatmap(
-        config,
-        ml_configs,
-        output,
-        plt,
-        suffix,
-        selected_prefix_lengths,
-        hybrid_results_dir=hybrid_results_dir,
-        include_hybrid=include_hybrid,
-        hybrid_index_variants=hybrid_index_variants,
-        include_readbouncer_placeholder=True,
-        read_lengths_on_x=True,
-        paper_style=True,
-        save_svg=True,
-    )
-
-
-def _plot_fast_viral_recall_readbouncer_lines(
+def _plot_fast_viral_recall_lines(
     config: dict[str, Any],
     ml_configs: list[dict[str, Any]],
     output: Path,
@@ -3647,7 +3532,6 @@ def _plot_fast_viral_recall_readbouncer_lines(
     include_hybrid: bool = False,
     hybrid_index_variants: str | list[str] | None = None,
     annotate_values: bool = True,
-    include_readbouncer_placeholder: bool = True,
 ) -> Path:
     rows = _fast_viral_recall_plot_rows(
         config,
@@ -3683,9 +3567,6 @@ def _plot_fast_viral_recall_readbouncer_lines(
     for ax, prefix in zip(axes[0], prefixes):
         part = [row for row in rows if int(row["prefix_length"]) == prefix]
         bins = sorted({row["ani_bin"] for row in part}, key=_bin_sort_key)
-        if include_readbouncer_placeholder:
-            readbouncer_values = [0.20 for _ani_bin in bins]
-            ax.plot(bins, readbouncer_values, color="0.45", linestyle="--", linewidth=2.8, marker="o", markersize=7, label="ReadBouncer")
         plotted_label_values: set[tuple[str, float]] = set()
         labels_x: list[Any] = []
         labels_y: list[float] = []
@@ -3904,8 +3785,7 @@ def _plot_fast_background_heatmap(
         cmap.set_bad("#eeeeee")
     except AttributeError:
         pass
-    real_methods = [method for method in methods if method != "ReadBouncer"]
-    colorbar_method = "ViroCatch" if "ViroCatch" in real_methods else (real_methods[-1] if real_methods else methods[-1])
+    colorbar_method = "ViroCatch" if "ViroCatch" in methods else methods[-1]
     fig, axes = plt.subplots(1, len(methods), figsize=(4.15 * len(methods) + 1.2, max(4.8, 0.62 * len(groups) + 2.0)), sharey=True, squeeze=False)
     x_tick_labels = [f"{prefix} bp" for prefix in prefixes]
     y_tick_labels = [_fast_background_group_label(group) for group in groups]
@@ -4138,7 +4018,6 @@ def _plot_fast_background_bars_selected_prefixes(
     hybrid_results_dir: Path | None = None,
     include_hybrid: bool = False,
     hybrid_index_variants: str | list[str] | None = None,
-    include_readbouncer_placeholder: bool = True,
 ) -> Path:
     rows = _fast_background_plot_rows(
         config,
@@ -4162,8 +4041,6 @@ def _plot_fast_background_bars_selected_prefixes(
         {_fast_comparison_plot_label(str(row["method"])) for row in rows if int(row["prefix_length"]) in prefixes},
         key=lambda label: (method_order.get(label, 99), label),
     )
-    if include_readbouncer_placeholder and "ReadBouncer" not in methods:
-        methods = ["ReadBouncer"] + methods
     fig, axes = plt.subplots(1, len(prefixes), figsize=(6.2 * len(prefixes), 5.6), sharey=True, squeeze=False)
     for ax, prefix in zip(axes[0], prefixes):
         part = [row for row in rows if int(row["prefix_length"]) == prefix]
@@ -4173,21 +4050,6 @@ def _plot_fast_background_bars_selected_prefixes(
         group_positions = list(range(len(groups)))
         for method_index, method in enumerate(methods):
             x_values = [position + method_index * width for position in group_positions]
-            if method == "ReadBouncer":
-                ax.bar(
-                    x_values,
-                    [1.0 for _group_name in groups],
-                    width=width,
-                    label="ReadBouncer",
-                    color="#eeeeee",
-                    edgecolor="0.45",
-                    linewidth=1.0,
-                    hatch="//",
-                    alpha=0.55,
-                )
-                for x_value in x_values:
-                    ax.text(x_value, 0.50, "TBD", ha="center", va="center", rotation=90, fontsize=10, color="0.35")
-                continue
             by_group = {
                 str(row["negative_group"]): row
                 for row in part

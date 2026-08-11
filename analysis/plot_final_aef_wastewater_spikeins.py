@@ -1,0 +1,413 @@
+#!/usr/bin/env python3
+"""Plot final 2-hour AEF for externally specified wastewater spike-ins."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+
+CONTEXT_ORDER = ["genomes in", "genomes out"]
+METHOD_ORDER = ["minimap2", "ViroCatch"]
+COLORS = {"minimap2": "#1f77b4", "ViroCatch": "#2ca02c"}
+OUTPUT_NAME = "final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch"
+
+
+def parser() -> argparse.ArgumentParser:
+    result = argparse.ArgumentParser(description=__doc__)
+    result.add_argument("--metadata", type=Path, required=True)
+    result.add_argument(
+        "--sample-spec",
+        type=Path,
+        required=True,
+        help=(
+            "External CSV with barcode, plot_group, spike_in_level, and "
+            "target_contains columns"
+        ),
+    )
+    result.add_argument("--genomes-in", type=Path, required=True)
+    result.add_argument("--genomes-out", type=Path, required=True)
+    result.add_argument("--output-dir", type=Path, required=True)
+    return result
+
+
+def read_sample_specs(
+    path: Path,
+) -> tuple[dict[str, dict[str, str]], list[str], list[str]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        required = {"barcode", "plot_group", "spike_in_level", "target_contains"}
+        missing_columns = required - set(reader.fieldnames or ())
+        if missing_columns:
+            raise ValueError(
+                f"{path} is missing sample-spec columns: "
+                + ", ".join(sorted(missing_columns))
+            )
+        rows = list(reader)
+
+    specs: dict[str, dict[str, str]] = {}
+    group_order: list[str] = []
+    level_order: list[str] = []
+    for row in rows:
+        barcode = row["barcode"].strip()
+        group = row["plot_group"].strip()
+        level = row["spike_in_level"].strip()
+        target_contains = row["target_contains"].strip()
+        if not all((barcode, group, level, target_contains)):
+            raise ValueError(f"Blank required value in sample spec {path}: {row}")
+        if barcode in specs:
+            raise ValueError(f"Duplicate barcode in sample spec {path}: {barcode}")
+        specs[barcode] = {
+            "plot_group": group,
+            "spike_in_level": level,
+            "target_contains": target_contains,
+        }
+        if group not in group_order:
+            group_order.append(group)
+        if level not in level_order:
+            level_order.append(level)
+    if not specs:
+        raise ValueError(f"Sample spec contains no rows: {path}")
+    return specs, group_order, level_order
+
+
+def read_metadata(
+    path: Path, sample_specs: dict[str, dict[str, str]]
+) -> dict[str, dict[str, str]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        rows = list(csv.reader(handle))
+
+    try:
+        header_index = next(
+            index for index, row in enumerate(rows) if row and row[0] == "Sample name"
+        )
+    except StopIteration as exc:
+        raise ValueError(f"No 'Sample name' header row found in {path}") from exc
+
+    header = rows[header_index]
+    bc_columns = [index for index, value in enumerate(header) if value == "BC"]
+    if not bc_columns:
+        raise ValueError(f"No 'BC' column found in {path}")
+    bc_index = max(bc_columns)
+    sample_index = header.index("Sample name")
+    description_index = header.index("Description")
+    amount_index = header.index("Spike-in amt")
+
+    selected: dict[str, dict[str, str]] = {}
+    for row in rows[header_index + 1 :]:
+        if len(row) <= bc_index or not row[bc_index].strip().isdigit():
+            continue
+        barcode = f"barcode{int(row[bc_index])}"
+        if barcode not in sample_specs:
+            continue
+        description = row[description_index].strip()
+        if "sewage" not in description.lower() and "wastewater" not in description.lower():
+            raise ValueError(
+                f"{barcode} is not labelled as a sewage/wastewater mixture: {description!r}"
+            )
+        selected[barcode] = {
+            "sample_name": row[sample_index].strip(),
+            "description": description,
+            "spike_in_copies": row[amount_index].strip(),
+        }
+
+    missing = sorted(set(sample_specs) - set(selected))
+    if missing:
+        raise ValueError(
+            "Metadata is missing expected wastewater spike-ins: "
+            + ", ".join(missing)
+        )
+    return selected
+
+
+def read_comparison(
+    path: Path,
+    context: str,
+    metadata: dict[str, dict[str, str]],
+    sample_specs: dict[str, dict[str, str]],
+) -> list[dict[str, str | float]]:
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        if not reader.fieldnames:
+            raise ValueError(f"No header found in {path}")
+        minimap_column = next(
+            (name for name in reader.fieldnames if name.startswith("Minimap-only AEF")),
+            None,
+        )
+        virocatch_column = next(
+            (name for name in reader.fieldnames if name.startswith("ViroCatch AEF")),
+            None,
+        )
+        if minimap_column is None or virocatch_column is None:
+            raise ValueError(
+                f"Expected Minimap-only and ViroCatch AEF columns in {path}"
+            )
+        source_rows = {
+            row["barcode"]: row
+            for row in reader
+            if row.get("barcode") in sample_specs
+        }
+
+    missing = sorted(set(sample_specs) - set(source_rows))
+    if missing:
+        raise ValueError(f"{path} is missing expected barcodes: {', '.join(missing)}")
+
+    output: list[dict[str, str | float]] = []
+    for barcode, spec in sample_specs.items():
+        source = source_rows[barcode]
+        target = source["target"]
+        target_contains = spec["target_contains"]
+        if target_contains.lower() not in target.lower():
+            raise ValueError(f"Target mismatch for {barcode}: {target!r}")
+        meta = metadata[barcode]
+        for method, column in (
+            ("minimap2", minimap_column),
+            ("ViroCatch", virocatch_column),
+        ):
+            output.append(
+                {
+                    "plot_group": spec["plot_group"],
+                    "genome_context": context,
+                    "spike_in_level": spec["spike_in_level"],
+                    "spike_in_copies": meta["spike_in_copies"],
+                    "barcode": barcode,
+                    "sample_name": meta["sample_name"],
+                    "target": target,
+                    "method": method,
+                    "final_aef_2h": float(source[column]),
+                    "source_csv": str(path.resolve()),
+                }
+            )
+    return output
+
+
+def sort_rows(
+    rows: list[dict[str, str | float]],
+    group_order: list[str],
+    level_order: list[str],
+) -> None:
+    rows.sort(
+        key=lambda row: (
+            group_order.index(str(row["plot_group"])),
+            CONTEXT_ORDER.index(str(row["genome_context"])),
+            level_order.index(str(row["spike_in_level"])),
+            METHOD_ORDER.index(str(row["method"])),
+        )
+    )
+
+
+def write_plot_data(rows: list[dict[str, str | float]], output: Path) -> None:
+    fields = [
+        "plot_group",
+        "genome_context",
+        "spike_in_level",
+        "spike_in_copies",
+        "barcode",
+        "sample_name",
+        "target",
+        "method",
+        "final_aef_2h",
+        "source_csv",
+    ]
+    with output.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def draw_plot(
+    rows: list[dict[str, str | float]],
+    output_stem: Path,
+    group_order: list[str],
+    level_order: list[str],
+) -> None:
+    values = {
+        (
+            str(row["plot_group"]),
+            str(row["genome_context"]),
+            str(row["spike_in_level"]),
+            str(row["method"]),
+        ): float(row["final_aef_2h"])
+        for row in rows
+    }
+
+    fig, ax = plt.subplots(figsize=(14.5, 6.4))
+    bar_width = 0.34
+    level_step = 0.88
+    context_gap = 0.72
+    group_gap = 1.12
+    tick_positions: list[float] = []
+    tick_labels: list[str] = []
+    context_spans: list[tuple[str, float, float]] = []
+    group_spans: list[tuple[str, float, float]] = []
+    cursor = 0.0
+
+    for group_index, group in enumerate(group_order):
+        group_start = cursor
+        group_levels = [
+            level
+            for level in level_order
+            if any(
+                str(row["plot_group"]) == group
+                and str(row["spike_in_level"]) == level
+                for row in rows
+            )
+        ]
+        for context_index, context in enumerate(CONTEXT_ORDER):
+            context_start = cursor
+            for level in group_levels:
+                center = cursor
+                tick_positions.append(center)
+                tick_labels.append(f"{level}%")
+                for method_index, method in enumerate(METHOD_ORDER):
+                    x_value = center + (method_index - 0.5) * bar_width
+                    value = values[(group, context, level, method)]
+                    ax.bar(
+                        x_value,
+                        value,
+                        width=bar_width,
+                        color=COLORS[method],
+                        label=(
+                            method
+                            if group_index == 0
+                            and context_index == 0
+                            and level == group_levels[0]
+                            else None
+                        ),
+                        zorder=3,
+                    )
+                    ax.annotate(
+                        f"{value:.2f}",
+                        (x_value, value),
+                        xytext=(0, 4),
+                        textcoords="offset points",
+                        ha="center",
+                        va="bottom",
+                        fontsize=9,
+                        annotation_clip=False,
+                    )
+                cursor += level_step
+            context_end = cursor - level_step
+            context_spans.append((context, context_start, context_end))
+            if context_index < len(CONTEXT_ORDER) - 1:
+                cursor += context_gap
+        group_end = cursor - level_step
+        group_spans.append((group, group_start, group_end))
+        if group_index < len(group_order) - 1:
+            cursor += group_gap
+
+    max_value = max(float(row["final_aef_2h"]) for row in rows)
+    ax.set_ylim(0, max_value * 1.17)
+    ax.set_ylabel("Final AEF (2h)", fontsize=16, fontweight="bold")
+    ax.set_xticks(tick_positions, tick_labels)
+    ax.tick_params(axis="x", labelsize=12)
+    ax.tick_params(axis="y", labelsize=13)
+    ax.grid(True, axis="y", alpha=0.25, zorder=0)
+    ax.axhline(1.0, color="0.45", linestyle="--", linewidth=1.1, zorder=1)
+    ax.set_title(
+        "Final AEF after 2-hour wastewater spike-in playback",
+        fontsize=18,
+        pad=15,
+    )
+    ax.legend(
+        loc="upper right",
+        frameon=True,
+        facecolor="white",
+        framealpha=1.0,
+        fontsize=14,
+    )
+
+    axis_transform = ax.get_xaxis_transform()
+    ax.text(
+        -0.075,
+        -0.055,
+        "Spike-in level:",
+        transform=ax.transAxes,
+        ha="left",
+        va="center",
+        fontsize=11,
+        color="0.45",
+        clip_on=False,
+    )
+    for context, start, end in context_spans:
+        ax.plot(
+            [start - 0.34, end + 0.34],
+            [-0.075, -0.075],
+            transform=axis_transform,
+            color="black",
+            linewidth=1.2,
+            clip_on=False,
+        )
+        ax.text(
+            (start + end) / 2,
+            -0.115,
+            context,
+            transform=axis_transform,
+            ha="center",
+            va="top",
+            fontsize=14,
+        )
+    for group, start, end in group_spans:
+        ax.plot(
+            [start - 0.34, end + 0.34],
+            [-0.175, -0.175],
+            transform=axis_transform,
+            color="black",
+            linewidth=1.4,
+            clip_on=False,
+        )
+        ax.text(
+            (start + end) / 2,
+            -0.215,
+            group,
+            transform=axis_transform,
+            ha="center",
+            va="top",
+            fontsize=17,
+            fontweight="bold",
+        )
+
+    fig.subplots_adjust(left=0.08, right=0.985, top=0.88, bottom=0.28)
+    for suffix in (".png", ".svg", ".pdf"):
+        options = {"dpi": 300} if suffix == ".png" else {}
+        fig.savefig(output_stem.with_suffix(suffix), **options)
+    plt.close(fig)
+
+
+def main() -> None:
+    args = parser().parse_args()
+    output_dir = args.output_dir.expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    sample_specs, group_order, level_order = read_sample_specs(
+        args.sample_spec.expanduser().resolve()
+    )
+    metadata = read_metadata(args.metadata.expanduser().resolve(), sample_specs)
+    rows = read_comparison(
+        args.genomes_in.expanduser().resolve(),
+        "genomes in",
+        metadata,
+        sample_specs,
+    )
+    rows.extend(
+        read_comparison(
+            args.genomes_out.expanduser().resolve(),
+            "genomes out",
+            metadata,
+            sample_specs,
+        )
+    )
+    sort_rows(rows, group_order, level_order)
+    output_stem = output_dir / OUTPUT_NAME
+    write_plot_data(rows, output_dir / f"{OUTPUT_NAME}_plot_data.csv")
+    draw_plot(rows, output_stem, group_order, level_order)
+    print(f"Wrote {len(rows)} plotting rows and figures to {output_dir}")
+
+
+if __name__ == "__main__":
+    main()

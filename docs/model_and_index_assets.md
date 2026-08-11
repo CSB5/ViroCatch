@@ -14,8 +14,11 @@ assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise
 configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml
 ```
 
-The repository contains checksums and placeholder directories. Distribute the
-model and index through a versioned release, object storage, or Git LFS.
+The repository contains checksums and placeholder directories. Do not publish
+the model or index until their training/reference provenance and redistribution
+permissions are documented. Once authorized, distribute them through a
+versioned release, object storage, or Git LFS with their applicable terms and
+attribution.
 
 Repository-local placement:
 

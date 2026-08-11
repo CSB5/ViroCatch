@@ -1,6 +1,6 @@
 # Internal fresh-machine reproducibility acceptance
 
-This record documents the private Test 21/22 acceptance run completed on
+This record documents the private minimap-only versus ViroCatch acceptance run completed on
 2026-07-25. It is an internal benchmark record and is not part of the future
 public deployment profile.
 
@@ -11,17 +11,17 @@ The test started from a clean clone of:
 ```text
 Repository commit: 55a75433ce865b680b17678cf083f6deebd39dfb
 Branch: reproducibility/fresh-machine-playback
-Benchmark bundle: benchmark-test21-test22-v1
+Benchmark bundle: benchmark-minimap-virocatch-v1
 ```
 
 The Conda environment was recreated from `environment.yml`; runtime
 requirements and the editable package were installed from the repository; the
 readfish patch was installed; benchmark checksums, generated runtime model
-configuration, Test 21, Test 22, and static repository validation all passed.
+configuration, minimap-only, ViroCatch, and static repository validation all passed.
 
 The paired playback used the same private FAST5, index, target CSV, checkpoint,
-basecalling model, and analysis settings as the historical benchmark. Test 21
-ran minimap-only for one hour and Test 22 ran ViroCatch for one hour. This
+basecalling model, and analysis settings as the historical benchmark. The
+minimap-only and ViroCatch conditions each ran for one hour. This
 accepts reproducibility at the one-hour horizon, not completion of the
 historical two-hour duration.
 
@@ -38,7 +38,7 @@ Dorado server: 7.13.6
 readfish: 2024.3.0
 ```
 
-Test 22 validation selected CUDA with fp16 inference.
+ViroCatch validation selected CUDA with fp16 inference.
 
 ## Time-matched result
 
@@ -76,7 +76,7 @@ evidence of a material allocation discrepancy.
 The compact comparison archive is stored outside Git:
 
 ```text
-fresh_test21_vs_test22_1h_comparison_data.tar.gz
+fresh_minimap_vs_virocatch_1h_comparison_data.tar.gz
 SHA-256: afd81e1c16ca5ddd9eea16c2cdbe3c2bdfef4205dbf011619fe3dd6585c1f35f
 ```
 

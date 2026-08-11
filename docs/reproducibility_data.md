@@ -4,9 +4,9 @@ The repository should contain code, small configuration files, checksums, and
 download instructions. It should not contain full MinKNOW runs or generated
 analysis caches in normal Git history.
 
-The historical internal Test 21/22 benchmark is mounted through the ignored
+The historical internal minimap-only versus ViroCatch benchmark is mounted through the ignored
 `.virocatch-assets/` directory. See
-[`internal_benchmark_test21_test22.md`](internal_benchmark_test21_test22.md).
+[`internal_benchmark_minimap_virocatch.md`](internal_benchmark_minimap_virocatch.md).
 Its exact assets are intentionally separate from the future public deployment
 assets described below.
 
@@ -56,6 +56,8 @@ Before publishing the reference, index, checkpoint, or playback data, add:
 - the model training-data provenance and permitted redistribution terms;
 - the checkpoint and index generation commands;
 - the playback dataset licence and citation;
-- a repository `LICENSE` selected by the project owner.
+- confirmation that the payload may be redistributed alongside the repository's
+  [`LICENSE`](../LICENSE) and
+  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 Checksums prove byte identity but do not grant redistribution rights.

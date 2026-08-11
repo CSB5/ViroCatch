@@ -4,6 +4,10 @@ The analysis programs produce corrected target-fraction absolute enrichment
 factor (AEF), coverage, timing, diagnostic, audit, and optional comparison
 outputs.
 
+For the de-identified four-condition workflow, both target-genome comparisons,
+and the final wastewater spike-in figure, see
+[`docs/wastewater_playback_reproduction.md`](../docs/wastewater_playback_reproduction.md).
+
 For a normal ViroCatch deployment, analyse the ViroCatch playback or completed
 live run directly:
 
@@ -13,8 +17,8 @@ python analysis/analyze_virocatch_playback.py \
   --readfish-dir runs/virocatch/readfish_outputs \
   --output-dir runs/virocatch/analysis \
   --truth-reference data/references/truth_reference.fasta \
-  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
-  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+  --analysis-group target_contig_a=barcode01,barcode02 \
+  --analysis-group target_contig_b=barcode03,barcode04
 ```
 
 This writes corrected AEF and viral-coverage time series, final summaries,
@@ -35,8 +39,8 @@ python analysis/run_pair.py \
   --virocatch-readfish-dir runs/virocatch/readfish_outputs \
   --truth-reference data/references/truth_reference.fasta \
   --output-root runs/analysis \
-  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
-  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+  --analysis-group target_contig_a=barcode01,barcode02 \
+  --analysis-group target_contig_b=barcode03,barcode04
 ```
 
 Each playback path may be the final MinKNOW run directory or a parent

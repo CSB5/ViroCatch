@@ -1,3 +1,9 @@
+# Based on ReadFish v2024.3.0, upstream commit
+# 2c63712af7cd7741ed280410e77e1741300f742a,
+# src/readfish/plugins/utils.py. Modified for ViroCatch. Repository history
+# dates these modifications to 2026-06-29. See ../LICENSE, LICENSE, and
+# ../THIRD_PARTY_NOTICES.md.
+
 from __future__ import annotations
 from enum import Enum, unique
 from functools import partial

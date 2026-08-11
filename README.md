@@ -140,11 +140,11 @@ bash scripts/check_minknow_dorado.sh
 bash scripts/validate_readfish_virocatch.sh
 ```
 
-For the private Test 21/22 profile, prepare the external bundle and run its
+For the private minimap-only versus ViroCatch profile, prepare the external bundle and run its
 combined validation:
 
 ```bash
-python scripts/prepare_benchmark_bundle.py /path/to/benchmark-test21-test22-v1
+python scripts/prepare_benchmark_bundle.py /path/to/benchmark-minimap-virocatch-v1
 bash scripts/validate_benchmark_profile.sh
 ```
 
@@ -207,9 +207,10 @@ Start with the complete fresh-machine checklist:
 
 - [Fresh machine deployment](docs/fresh_machine_deployment.md)
 - [Playback run guide](docs/playback_run_guide.md)
-- [Private Test 21/22 benchmark](docs/internal_benchmark_test21_test22.md)
+- [Private minimap-only versus ViroCatch benchmark](docs/internal_benchmark_minimap_virocatch.md)
 - [Private fresh-machine acceptance record](docs/internal_reproducibility_acceptance_2026-07-25.md)
 - [Analysis guide](analysis/README.md)
+- [De-identified wastewater playback workflow](docs/wastewater_playback_reproduction.md)
 - [Data and asset policy](docs/reproducibility_data.md)
 - [Tested environment](docs/tested_environment.md)
 
@@ -247,8 +248,8 @@ python analysis/analyze_virocatch_playback.py \
   --readfish-dir runs/virocatch/readfish_outputs \
   --output-dir runs/virocatch/analysis \
   --truth-reference data/references/truth_reference.fasta \
-  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
-  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+  --analysis-group target_contig_a=barcode01,barcode02 \
+  --analysis-group target_contig_b=barcode03,barcode04
 ```
 
 The analysis produces corrected target-fraction AEF over time, viral coverage,
@@ -282,6 +283,47 @@ If Python imports user-site packages unexpectedly, run:
 export PYTHONNOUSERSITE=1
 ```
 
-## Acknowledgements
+## License, Source, and Third-Party Material
 
-This work builds on [readfish](https://github.com/LooseLab/readfish) from Loose Lab and uses Oxford Nanopore MinKNOW/Dorado playback for adaptive sampling validation.
+ViroCatch is released under **GNU GPL version 3 only (GPL-3.0-only)**.
+The complete, unmodified license text is in
+[`LICENSE`](LICENSE), and component-specific provenance, notices, and open
+questions are in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+
+ViroCatch includes modified files based on
+[ReadFish](https://github.com/LooseLab/readfish) tag `v2024.3.0`, exact commit
+`2c63712af7cd7741ed280410e77e1741300f742a`. The modified files replace parts
+of an installed ReadFish package through
+[`scripts/install_readfish_virocatch_patch.sh`](scripts/install_readfish_virocatch_patch.sh).
+Their corresponding ViroCatch source is under `readfish_plugin/`; the remaining
+project source and the build/install configuration are present in this
+repository.
+
+ReadFish 2024.3.0 has an unresolved upstream license conflict: its root
+`LICENSE` and the license file in its wheel contain GPLv3, while its
+`pyproject.toml` and wheel metadata declare MIT. ViroCatch does not claim that
+this conflict has been resolved and does not label the affected source as MIT.
+GPL-3.0-only is the conservative release position while modified ReadFish
+source is distributed. ReadFish also contains `read_until` files under
+MPL-2.0; their license is preserved under `LICENSES/` and described in the
+third-party notices.
+
+The repository does not currently ship the referenced CNN checkpoint,
+minimap2 index, reference FASTA, playback signal, or raw sequencing reads.
+Biological data, reference sequences and databases, model weights, sample
+metadata, and generated artifacts can have separate license, consent,
+governance, privacy, and attribution terms. Do not add or redistribute those
+materials until their provenance and permissions are recorded. A future wheel,
+binary, environment archive, or container must provide corresponding source
+and the build/install material required by the applicable licenses, together
+with every bundled component's own notices.
+
+## Acknowledgements and Citation
+
+This work modifies ReadFish from Loose Lab and uses Oxford Nanopore
+MinKNOW/Dorado playback for adaptive sampling validation. Please cite:
+
+> Payne, A., Holmes, N., Clarke, T., Munro, R., Debebe, B. J., & Loose, M.
+> (2021). Readfish enables targeted nanopore sequencing of gigabase-sized
+> genomes. *Nature Biotechnology*, 39, 442–450.
+> <https://doi.org/10.1038/s41587-020-00746-x>

@@ -1,8 +1,8 @@
 # Playback Run Guide
 
 This guide describes the default public deployment profile. To reproduce the
-historical private Test 21/22 pair, use
-[`internal_benchmark_test21_test22.md`](internal_benchmark_test21_test22.md)
+historical private minimap-only versus ViroCatch pair, use
+[`internal_benchmark_minimap_virocatch.md`](internal_benchmark_minimap_virocatch.md)
 instead.
 
 ## Pre-Run Checklist
@@ -54,8 +54,8 @@ python analysis/analyze_virocatch_playback.py \
   --readfish-dir runs/virocatch/readfish_outputs \
   --output-dir runs/virocatch/analysis \
   --truth-reference data/references/truth_reference.fasta \
-  --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
-  --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+  --analysis-group target_contig_a=barcode01,barcode02 \
+  --analysis-group target_contig_b=barcode03,barcode04
 ```
 
 This produces ViroCatch-specific AEF, coverage, classifier, policy/action,

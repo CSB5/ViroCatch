@@ -203,8 +203,6 @@ def format_sample_mixture(sample: object) -> str:
         formatted = f"{parts[0]} + {' + '.join(parts[1:])}"
     else:
         formatted = text
-    if any(token in formatted.upper() for token in ("TEV_", "TRV_")):
-        formatted += " spike-in"
     return formatted
 
 

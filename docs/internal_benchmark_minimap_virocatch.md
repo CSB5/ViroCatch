@@ -1,4 +1,4 @@
-# Private Test 21/22 reproducibility benchmark
+# Private minimap-only versus ViroCatch reproducibility benchmark
 
 This workflow reproduces the historical paired playback without committing
 restricted signal data, the model, the index, or private metadata to Git.
@@ -6,28 +6,28 @@ It is separate from the public deployment profile.
 
 ## Prepare the downloaded bundle
 
-Download `benchmark-test21-test22-v1` to durable local SSD storage. From the
+Download `benchmark-minimap-virocatch-v1` to durable local SSD storage. From the
 repository root, verify it and create an ignored repository-local link:
 
 ```bash
 python scripts/prepare_benchmark_bundle.py \
-  /path/to/benchmark-test21-test22-v1
+  /path/to/benchmark-minimap-virocatch-v1
 ```
 
 Full verification checks the bundle against the independent hashes pinned at
-`configs/benchmarks/benchmark-test21-test22-v1/bundle_checksums.sha256` and
+`configs/benchmarks/benchmark-minimap-virocatch-v1/bundle_checksums.sha256` and
 reads the complete playback FAST5. If this exact download has already passed
 those repository-pinned checksums, use `--skip-checksums` to check its required
 layout and create the link.
 
 The benchmark profile deliberately uses:
 
-- the same mappy-rs index in Test 21 and Test 22;
-- the target CSV in Test 21 only;
-- the CNN checkpoint and model configuration in Test 22 only;
+- the same mappy-rs index in the minimap-only and ViroCatch conditions;
+- the target CSV in the minimap-only condition only;
+- the CNN checkpoint and model configuration in the ViroCatch condition only;
 - an inference-only model configuration containing the taxonomy-head counts
   recovered from the checkpoint, so no training metadata is required;
-- the historical Test 22 thresholds `0.76`, `0.16`, `0.04`, `0.01`, `0.01`.
+- the historical ViroCatch thresholds `0.76`, `0.16`, `0.04`, `0.01`, `0.01`.
 
 ## Validate the runtime
 
@@ -40,8 +40,8 @@ bash scripts/validate_benchmark_profile.sh
 The ViroCatch validation must select CUDA. A CPU fallback is not equivalent to
 the historical real-time condition.
 
-`validate_benchmark_profile.sh` regenerates `test22_model_runtime.yaml` from
-the committed `test22_model_training.yaml` and the private checkpoint, then
+`validate_benchmark_profile.sh` regenerates `virocatch_model_runtime.yaml` from
+the committed `virocatch_model_training.yaml` and the private checkpoint, then
 requires an exact match before Readfish validation. This exercises the same
 export path intended for future deployment models; taxonomy counts are never
 entered manually.
@@ -77,21 +77,21 @@ Use a new `RUN_NAME` and `OUTPUT_ROOT` for every attempt. If an attempt fails,
 retain its directory for diagnosis and use a suffix such as `_retry1`; do not
 mix a retry with an earlier run's logs.
 
-Test 21:
+Minimap-only condition:
 
 ```bash
-PROFILE=benchmark-test21-test22-v1 \
-RUN_NAME=test21_minimap \
-OUTPUT_ROOT="$PWD/runs/test21_minimap" \
+PROFILE=benchmark-minimap-virocatch-v1 \
+RUN_NAME=benchmark_minimap_only \
+OUTPUT_ROOT="$PWD/runs/benchmark_minimap_only" \
 bash scripts/run_readfish_playback.sh minimap
 ```
 
-Test 22:
+ViroCatch condition:
 
 ```bash
-PROFILE=benchmark-test21-test22-v1 \
-RUN_NAME=test22_virocatch \
-OUTPUT_ROOT="$PWD/runs/test22_virocatch" \
+PROFILE=benchmark-minimap-virocatch-v1 \
+RUN_NAME=benchmark_virocatch \
+OUTPUT_ROOT="$PWD/runs/benchmark_virocatch" \
 bash scripts/run_readfish_playback.sh virocatch
 ```
 
@@ -109,11 +109,11 @@ sequencing summary exists below it.
 
 ```bash
 python analysis/run_pair.py \
-  --minimap-playback-dir runs/test21_minimap/playback_outputs/FINAL_RUN_FOLDER \
-  --minimap-readfish-dir runs/test21_minimap/readfish_outputs \
-  --virocatch-playback-dir runs/test22_virocatch/playback_outputs/FINAL_RUN_FOLDER \
-  --virocatch-readfish-dir runs/test22_virocatch/readfish_outputs \
-  --truth-reference .virocatch-assets/benchmark-test21-test22-v1/analysis/truth_reference.fasta \
+  --minimap-playback-dir runs/benchmark_minimap_only/playback_outputs/FINAL_RUN_FOLDER \
+  --minimap-readfish-dir runs/benchmark_minimap_only/readfish_outputs \
+  --virocatch-playback-dir runs/benchmark_virocatch/playback_outputs/FINAL_RUN_FOLDER \
+  --virocatch-readfish-dir runs/benchmark_virocatch/readfish_outputs \
+  --truth-reference .virocatch-assets/benchmark-minimap-virocatch-v1/analysis/truth_reference.fasta \
   --output-root runs/analysis \
   --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \
   --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
@@ -130,8 +130,8 @@ Only the MinKNOW stop time and unique run names should differ. Suggested names
 and output roots are:
 
 ```text
-smoke_test21_minimap       runs/smoke_test21_minimap
-smoke_test22_virocatch     runs/smoke_test22_virocatch
+smoke_minimap_only       runs/smoke_minimap_only
+smoke_virocatch          runs/smoke_virocatch
 ```
 
 Confirm that each smoke run produces a readfish log/TSV and MinKNOW
@@ -158,7 +158,7 @@ conda activate virocatch-clean
 export PYTHONNOUSERSITE=1
 python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
 python -m pip install -e .
-python scripts/prepare_benchmark_bundle.py /path/to/benchmark-test21-test22-v1
+python scripts/prepare_benchmark_bundle.py /path/to/benchmark-minimap-virocatch-v1
 bash scripts/validate_benchmark_profile.sh
 bash scripts/validate_all.sh
 ```

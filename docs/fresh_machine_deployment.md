@@ -105,7 +105,7 @@ bash scripts/validate_all.sh
 
 For the private historical pair, prepare its downloaded bundle and use the
 benchmark-specific validation commands in
-[`internal_benchmark_test21_test22.md`](internal_benchmark_test21_test22.md).
+[`internal_benchmark_minimap_virocatch.md`](internal_benchmark_minimap_virocatch.md).
 Do not substitute the default public deployment assets.
 
 Validation must report CUDA for the hybrid condition. A CPU fallback changes

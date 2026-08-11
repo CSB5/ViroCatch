@@ -1,3 +1,9 @@
+# Based on ReadFish v2024.3.0, upstream commit
+# 2c63712af7cd7741ed280410e77e1741300f742a,
+# src/readfish/entry_points/targets.py. Modified for ViroCatch beginning
+# 2026-06-29; repository history records further modification through
+# 2026-07-22. See ../LICENSE, LICENSE, and ../THIRD_PARTY_NOTICES.md.
+
 """Run a targeted sequencing experiment on a device.
 
 When given a :doc:`TOML <toml>` experiment configuration ``readfish targets`` will:

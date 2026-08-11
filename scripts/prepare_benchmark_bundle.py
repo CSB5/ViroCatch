@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 
-BENCHMARK_ID = "benchmark-test21-test22-v1"
+BENCHMARK_ID = "benchmark-minimap-virocatch-v1"
 REQUIRED_PATHS = (
     "manifests/experiment.json",
     "manifests/checksums.sha256",
@@ -72,7 +72,7 @@ def verify_bundle(
 def main() -> None:
     repo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(
-        description="Verify and link the private Test 21/22 benchmark bundle."
+        description="Verify and link the private minimap-only versus ViroCatch benchmark bundle."
     )
     parser.add_argument("bundle_root", type=Path)
     parser.add_argument(

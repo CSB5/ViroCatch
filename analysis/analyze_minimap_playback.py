@@ -61,21 +61,20 @@ def build_parser() -> argparse.ArgumentParser:
 Examples:
   One target species:
     %(prog)s --playback-dir RUN_DIR --readfish-dir READFISH_DIR \\
-      --output-dir OUTPUT_DIR --target-species Enterovirus_68__contig001 \\
-      --barcodes barcode10 barcode11 barcode12
+      --output-dir OUTPUT_DIR --target-species target_contig_a \\
+      --barcodes barcode01 barcode02
 
   Multiple target species in one invocation:
     %(prog)s --playback-dir RUN_DIR --readfish-dir READFISH_DIR \\
       --output-dir OUTPUT_DIR \\
-      --analysis-group Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15 \\
-      --analysis-group Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
+      --analysis-group target_contig_a=barcode01,barcode02 \\
+      --analysis-group target_contig_b=barcode03,barcode04
 
   Multiple species for the same barcode are also valid:
     %(prog)s --playback-dir RUN_DIR --readfish-dir READFISH_DIR \
       --output-dir OUTPUT_DIR \
-      --analysis-group "Human adenovirus 40=barcode22" \
-      --analysis-group "Human herpesvirus 5=barcode22" \
-      --analysis-group NC_045512.2=barcode18
+      --analysis-group "reference_contig_a=barcode01" \
+      --analysis-group "reference_contig_b=barcode01"
 """,
     )
     parser.add_argument("--playback-dir", type=Path, required=True, help="MinKNOW playback run directory containing sequencing summary and fastq_pass/fastq_fail.")
