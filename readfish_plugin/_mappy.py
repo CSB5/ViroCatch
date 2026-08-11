@@ -1,3 +1,9 @@
+# Based on ReadFish v2024.3.0, upstream commit
+# 2c63712af7cd7741ed280410e77e1741300f742a,
+# src/readfish/plugins/_mappy.py. Modified for ViroCatch beginning 2026-06-29;
+# repository history records further modification through 2026-07-25.
+# See ../LICENSE, LICENSE, and ../THIRD_PARTY_NOTICES.md.
+
 """Mapping interface for readfish, using Minimap2 mappy, or mappy-rs as dictated by the experiment TOML
 `mapper_settings.<PLUGIN>` section. See {ref}`plugin configuration <plugins-config>` section.
 """
@@ -76,6 +82,7 @@ class _Aligner(AlignerABC):
 
             from viral_poc.ml_ani_benchmark import AniBinaryLightningModule
             from viral_poc.ml_features import tensorize_batch
+            from viral_poc.runtime_config import ensure_runtime_taxonomy_counts
 
             self.virocatch_fn_idx_in = self.aligner_params["fn_idx_in"]
             self.virocatch_preset = self.aligner_params.get("preset", "sr")
@@ -116,6 +123,19 @@ class _Aligner(AlignerABC):
             with open(self.virocatch_ml_config, "r", encoding="utf-8") as handle:
                 self.virocatch_config = yaml.safe_load(handle)
             self.virocatch_config = self._resolve_virocatch_config_paths(self.virocatch_config)
+            (
+                self.virocatch_config,
+                runtime_taxonomy_counts,
+                inferred_taxonomy_counts,
+            ) = ensure_runtime_taxonomy_counts(
+                self.virocatch_config,
+                self.virocatch_checkpoint,
+            )
+            if inferred_taxonomy_counts:
+                self.logger.info(
+                    "Inferred runtime taxonomy counts from checkpoint: %s",
+                    runtime_taxonomy_counts,
+                )
             self.virocatch_autocast_dtype = self._resolve_virocatch_autocast_dtype()
 
             self.virocatch_tensorize_batch = tensorize_batch

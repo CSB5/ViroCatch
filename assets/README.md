@@ -1,6 +1,6 @@
 # Model and Index Assets
 
-Large binary assets are not committed yet.
+Large binary assets are intentionally external to ordinary Git history.
 
 When the final ViroCatch minimap2 index and CNN checkpoint are ready, place them at:
 
@@ -19,12 +19,14 @@ assets/indexes/sr_train_matched_k13_w5.mmi
 assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt
 ```
 
-Use Git LFS when committing the final `.mmi` and `.ckpt` files:
+Verify the downloaded bytes:
 
 ```bash
-git lfs install
-git lfs track "*.mmi" "*.ckpt"
-git add .gitattributes assets/indexes/*.mmi assets/models/*.ckpt
+(cd assets && sha256sum -c checksums.sha256)
+python scripts/build_targets_from_index.py
 ```
 
-Update `configs/readfish_virocatch_hybrid_control.toml` if your assets are stored elsewhere.
+The checkpoint is larger than GitHub's normal per-file limit. Publish these
+files through a versioned release, object storage, or Git LFS, and document
+stable download URLs before declaring the repository independently
+reproducible. See `docs/reproducibility_data.md`.

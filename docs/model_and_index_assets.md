@@ -14,7 +14,11 @@ assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise
 configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml
 ```
 
-The current repository contains placeholder asset directories only. Commit the final model/index files later with Git LFS.
+The repository contains checksums and placeholder directories. Do not publish
+the model or index until their training/reference provenance and redistribution
+permissions are documented. Once authorized, distribute them through a
+versioned release, object storage, or Git LFS with their applicable terms and
+attribution.
 
 Repository-local placement:
 
@@ -22,3 +26,37 @@ Repository-local placement:
 assets/indexes/
 assets/models/
 ```
+
+After download:
+
+```bash
+(cd assets && sha256sum -c checksums.sha256)
+python scripts/build_targets_from_index.py
+```
+
+## Create a deployment model configuration
+
+Do not manually copy training metadata paths or calculate taxonomy-head counts.
+After training finishes, generate a self-contained inference configuration
+directly from the training YAML and checkpoint:
+
+```bash
+python scripts/build_runtime_model_config.py \
+  --training-config /path/to/training_config.yaml \
+  --checkpoint /path/to/model.ckpt \
+  --output assets/models/model_runtime.yaml
+```
+
+The generated YAML contains only the model architecture and:
+
+```yaml
+data:
+  runtime_taxonomy_counts:
+    num_species: ...
+    num_genus: ...
+    num_family: ...
+```
+
+The values come from the checkpoint taxonomy-head tensor shapes, so they
+cannot be forgotten or guessed. The ViroCatch readfish plugin also infers
+these values from the checkpoint when an older runtime YAML omits them.

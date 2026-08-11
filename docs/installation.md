@@ -2,12 +2,20 @@
 
 These instructions create a conda environment named `virocatch` with readfish 2024.3.0 and the ViroCatch runtime dependencies.
 
+## 0. Install a Conda-compatible manager
+
+The installation requires Conda. If `conda --version` is unavailable, install
+[Miniforge](https://github.com/conda-forge/miniforge#unix-like-platforms-macos-linux--wsl)
+using its official instructions. Choose an installation filesystem with enough
+space for the environment; administrator privileges are not required for a
+user-owned installation.
+
 ## 1. Create Environment
 
 Clone the repository and create the environment:
 
 ```bash
-git clone https://github.com/Ryan-Jaya/ViroCatch.git
+git clone <repository-url> ViroCatch
 cd ViroCatch
 conda env create -f environment.yml
 ```
@@ -25,7 +33,10 @@ Install the readfish/ONT runtime packages:
 python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
 ```
 
-The pip install is intentionally separate from `environment.yml`. If a network download fails, rerun this command; the conda environment does not need to be recreated.
+The pip install is intentionally separate from `environment.yml`. If a network
+download fails, rerun this command; the conda environment does not need to be
+recreated. The minimap2 Python binding `mappy=2.30` is installed from Bioconda
+by `environment.yml`, avoiding an unreliable PyPI source build.
 
 Check the active tools:
 
@@ -83,6 +94,7 @@ bash scripts/validate_readfish_virocatch_no_dorado.sh
 ## 6. Validate With Dorado
 
 ```bash
+bash scripts/check_minknow_dorado.sh
 bash scripts/validate_readfish_virocatch.sh
 ```
 
