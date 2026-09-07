@@ -56,11 +56,12 @@ python -m pip install -e ".[readfish,analysis]"
 bash scripts/install_readfish_virocatch_patch.sh
 ```
 
-Confirm the analysis dependencies and minimap2 executable:
+Confirm the analysis dependencies and the installed `mappy` interface to
+minimap2:
 
 ```bash
+python -c "import importlib.metadata as md, mappy; print(f'mappy/minimap2 interface: {md.version(\"mappy\")}')"
 python -c "import numpy, pandas, matplotlib, seaborn; print('Python analysis packages: OK')"
-minimap2 --version
 python analysis/analyze_minimap_playback.py --help >/dev/null
 python analysis/analyze_virocatch_playback.py --help >/dev/null
 python analysis/compare_playback_outputs.py --help >/dev/null
@@ -449,8 +450,8 @@ runs/manuscript_playback_analysis/
   `--sequencing-summary` and `--readfish-tsv` options.
 - If cache compatibility fails, rerun the affected individual analysis with
   `--rebuild-truth-cache`.
-- If `minimap2` is unavailable, activate the repository environment and check
-  `which minimap2`.
+- If `mappy` cannot be imported, activate the repository environment and
+  recreate it from `environment.yml`.
 - If comparison inputs are missing, complete both individual analyses and
   inspect their `analysis_manifest.json` files.
 - Never substitute the online decision index for the truth reference. The
