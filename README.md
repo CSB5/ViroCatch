@@ -35,29 +35,47 @@ configuration files, and run helpers are not installed by the Python wheel.
 distribution may fail in pip's isolated build environment. MinKNOW and Dorado
 are installed separately by Oxford Nanopore Technologies.
 
-## Add the deployment assets
+## Add the matched deployment release
 
-The model, index, and target list are versioned external assets rather than Git
-objects. Their public download location will be added before release. Place the
-downloaded files at:
+The deployment files are versioned external assets rather than Git objects.
+Their public download location will be added before release. A deployment
+release must provide one matched set containing:
+
+- the model checkpoint and its runtime YAML;
+- the minimap2 index and target list;
+- completed Readfish TOMLs with thresholds calibrated for that checkpoint;
+- SHA-256 checksums and a release identifier.
+
+The release archive will install files at:
 
 ```text
 assets/
+├── checksums.sha256
+├── release_manifest.yaml
 ├── indexes/virocatch_index.mmi
-├── models/virocatch_model.ckpt
+├── models/
+│   ├── virocatch_model.ckpt
+│   └── virocatch_model_runtime.yaml
 └── targets/viral_targets.csv
+configs/
+├── readfish_virocatch_hybrid_control.toml
+└── readfish_virocatch_hybrid_control_no_dorado.toml
 ```
 
-The committed examples already point to these paths. Verify published assets
-against [`assets/checksums.sha256`](assets/checksums.sha256); see
-[`assets/README.md`](assets/README.md) for the release status.
+The repository contains clearly labelled templates, not runnable ViroCatch
+deployment TOMLs. Never carry threshold values from one checkpoint to another.
+After installing the published release, verify the complete matched set with
+`cd assets && sha256sum -c checksums.sha256`. See
+[`assets/README.md`](assets/README.md) for the current release status.
 
 ## Validate and run
 
-First validate imports and the ViroCatch configuration without Dorado:
+After installing a matched deployment release, first validate its ViroCatch
+configuration without Dorado:
 
 ```bash
-bash scripts/validate_readfish_virocatch_no_dorado.sh
+bash scripts/validate_readfish_virocatch_no_dorado.sh \
+  configs/readfish_virocatch_hybrid_control_no_dorado.toml
 ```
 
 On the MinKNOW workstation, start a playback or live sequencing protocol and
@@ -66,7 +84,8 @@ configuration:
 
 ```bash
 bash scripts/check_minknow_dorado.sh
-bash scripts/validate_readfish_virocatch.sh
+bash scripts/validate_readfish_virocatch.sh \
+  configs/readfish_virocatch_hybrid_control.toml
 ```
 
 Run ViroCatch against the active MinKNOW position (the default simulated
@@ -75,6 +94,7 @@ position is `MS00000`):
 ```bash
 RUN_NAME=virocatch_run \
 OUTPUT_ROOT="$PWD/runs/virocatch_run" \
+TOML="$PWD/configs/readfish_virocatch_hybrid_control.toml" \
 bash scripts/run_readfish_playback.sh virocatch
 ```
 
@@ -86,7 +106,9 @@ OUTPUT_ROOT="$PWD/runs/minimap_run" \
 bash scripts/run_readfish_playback.sh minimap
 ```
 
-Set `DEVICE`, `TOML`, `RUN_NAME`, or `OUTPUT_ROOT` to override the defaults.
+Set `DEVICE`, `RUN_NAME`, or `OUTPUT_ROOT` to override the defaults. ViroCatch
+requires an explicit completed `TOML`; the minimap2-only helper retains its
+committed default.
 The helper's historical filename mentions playback, but it connects Readfish
 to whichever MinKNOW protocol is active, including a live experiment.
 

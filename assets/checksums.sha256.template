@@ -1,0 +1,6 @@
+<REPLACE_WITH_INDEX_SHA256>  indexes/virocatch_index.mmi
+<REPLACE_WITH_CHECKPOINT_SHA256>  models/virocatch_model.ckpt
+<REPLACE_WITH_RUNTIME_CONFIG_SHA256>  models/virocatch_model_runtime.yaml
+<REPLACE_WITH_TARGET_LIST_SHA256>  targets/viral_targets.csv
+<REPLACE_WITH_READFISH_CONFIG_SHA256>  ../configs/readfish_virocatch_hybrid_control.toml
+<REPLACE_WITH_NO_DORADO_CONFIG_SHA256>  ../configs/readfish_virocatch_hybrid_control_no_dorado.toml

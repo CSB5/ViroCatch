@@ -13,7 +13,7 @@ case "${MODE}" in
         DEFAULT_TOML="${REPO_ROOT}/configs/readfish_minimap_control.toml"
         ;;
     virocatch)
-        DEFAULT_TOML="${REPO_ROOT}/configs/readfish_virocatch_hybrid_control.toml"
+        DEFAULT_TOML=""
         ;;
     *)
         echo "Usage: $0 {minimap|virocatch}" >&2
@@ -22,8 +22,19 @@ case "${MODE}" in
 esac
 TOML="${TOML:-${DEFAULT_TOML}}"
 
+if [[ -z "${TOML}" ]]; then
+    echo "ERROR: ViroCatch requires an explicit deployment TOML." >&2
+    echo "The repository contains a template only; use the TOML published with the matching model release." >&2
+    exit 1
+fi
 if [[ ! -f "${TOML}" ]]; then
     echo "Configuration does not exist: ${TOML}" >&2
+    exit 1
+fi
+if [[ "${TOML}" == *.template.toml ]] \
+    || grep -Fq '<REPLACE_WITH_' "${TOML}"; then
+    echo "ERROR: Refusing to run an incomplete ViroCatch configuration template: ${TOML}" >&2
+    echo "Use a completed TOML whose thresholds match the exact checkpoint release." >&2
     exit 1
 fi
 if ! command -v readfish >/dev/null 2>&1; then

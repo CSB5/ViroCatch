@@ -4,7 +4,7 @@ include NOTICE.md
 include THIRD_PARTY_NOTICES.md
 include environment.yml
 recursive-include .github/workflows *.yml
-recursive-include assets *.md *.sha256 .gitkeep
+recursive-include assets *.md *.sha256.template *.yaml.template .gitkeep
 recursive-include configs *.toml *.yaml
 recursive-include reproducibility *.md *.yaml
 recursive-include analysis *.py

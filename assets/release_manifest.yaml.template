@@ -1,0 +1,8 @@
+# TEMPLATE ONLY. The published deployment bundle must replace every value.
+release_id: "<REPLACE_WITH_RELEASE_ID>"
+index: "indexes/virocatch_index.mmi"
+checkpoint: "models/virocatch_model.ckpt"
+runtime_config: "models/virocatch_model_runtime.yaml"
+target_list: "targets/viral_targets.csv"
+readfish_config: "../configs/readfish_virocatch_hybrid_control.toml"
+readfish_no_dorado_config: "../configs/readfish_virocatch_hybrid_control_no_dorado.toml"

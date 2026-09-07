@@ -34,9 +34,15 @@ if command -v conda >/dev/null 2>&1; then
     conda list --explicit >"${OUTPUT_DIR}/conda_explicit.txt"
 fi
 
-(
-    cd "${REPO_ROOT}/assets"
-    sha256sum -c checksums.sha256
-) >"${OUTPUT_DIR}/asset_checksum_validation.txt" 2>&1 || true
+if [[ -f "${REPO_ROOT}/assets/checksums.sha256" ]]; then
+    (
+        cd "${REPO_ROOT}/assets"
+        sha256sum -c checksums.sha256
+    ) >"${OUTPUT_DIR}/asset_checksum_validation.txt" 2>&1 || true
+else
+    printf '%s\n' \
+        "Deployment asset checksums have not been installed." \
+        >"${OUTPUT_DIR}/asset_checksum_validation.txt"
+fi
 
 echo "Captured environment in ${OUTPUT_DIR}"

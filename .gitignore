@@ -32,8 +32,11 @@ secrets.json
 
 # Large local run outputs
 assets/models/*.ckpt
+assets/models/virocatch_model_runtime.yaml
 assets/indexes/*.mmi
 assets/targets/*.csv
+assets/checksums.sha256
+assets/release_manifest.yaml
 *.ckpt
 *.pt
 *.pth

@@ -3,7 +3,14 @@ set -euo pipefail
 export PYTHONNOUSERSITE=1
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-TOML="${1:-${REPO_ROOT}/configs/readfish_virocatch_hybrid_control.toml}"
+TEMPLATE="${REPO_ROOT}/configs/readfish_virocatch_hybrid_control.template.toml"
+
+if [[ "$#" -ne 1 ]]; then
+    echo "Usage: $0 <completed-virocatch.toml>" >&2
+    echo "The repository contains a non-runnable template at: ${TEMPLATE}" >&2
+    exit 2
+fi
+TOML="$1"
 
 cd "${REPO_ROOT}"
 
@@ -17,6 +24,12 @@ if [[ ! -x "${READFISH_BIN}" ]]; then
 fi
 if [[ ! -f "${TOML}" ]]; then
     echo "ERROR: Readfish configuration does not exist: ${TOML}" >&2
+    exit 1
+fi
+if [[ "${TOML}" == *.template.toml ]] \
+    || grep -Fq '<REPLACE_WITH_' "${TOML}"; then
+    echo "ERROR: Refusing to validate an incomplete configuration template: ${TOML}" >&2
+    echo "Use a completed TOML whose thresholds match the exact checkpoint release." >&2
     exit 1
 fi
 
