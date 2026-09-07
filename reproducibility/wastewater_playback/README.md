@@ -1,13 +1,23 @@
-# Reproducing a 2-hour wastewater playback analysis
+# Wastewater MinKNOW playback and AEF reproduction
 
-This guide describes a corrected adaptive-enrichment-factor (AEF) workflow for
-four de-identified playback conditions, two minimap2-versus-ViroCatch
-comparisons, and a final wastewater spike-in figure.
+This guide covers the complete wastewater MinKNOW playback and absolute
+enrichment factor (AEF) workflow for four de-identified conditions.
+It compares
+minimap2-only adaptive sampling with ViroCatch for Enterovirus and Rhinovirus
+spike-ins at `0.01%`, `0.05%`, and `0.1%` after two hours, with the evaluation
+genomes either included in or excluded from the online decision assets.
 
-The workflow starts from completed MinKNOW playback and readfish output. It
-does not rerun MinKNOW playback or readfish. Large signal, FASTQ, readfish, and
-generated analysis files are external to this Git repository; see
-[`reproducibility_data.md`](reproducibility_data.md).
+The raw FAST5 and experiment bundle are awaiting data-owner approval. Until
+the placeholders in [`inputs.example.yaml`](inputs.example.yaml) are replaced
+with an approved URL, licence, version, and checksums, this public workflow
+cannot be executed end to end. Large signal, FASTQ, Readfish, and generated
+analysis files remain outside Git.
+
+Using the archived outputs from the manuscript runs reproduces the published
+numeric result. A fresh real-time playback is an independent experimental
+reproduction and may not be byte-for-byte identical because scheduling,
+basecalling, GPU, and software-version differences can affect individual
+decisions.
 
 ## Experimental design
 
@@ -22,16 +32,16 @@ The post-hoc truth reference must include every evaluation target for all four
 conditions. Excluding a target from the online decision system must not exclude it
 from the truth reference used to calculate enrichment.
 
-Keep the private run identifiers, sample codes, barcode-to-target mapping, and
-spike-in composition in the authorized external data bundle. The public
-workflow uses neutral condition labels and an external sample-spec CSV.
+Keep the release-controlled run identifiers, sample codes, barcode-to-target
+mapping, and spike-in composition in the authorized external data bundle. The
+Git repository uses neutral condition labels and an external sample-spec CSV.
 
 ## 1. Clone and install ViroCatch
 
 Clone the repository and enter its root directory:
 
 ```bash
-git clone <repository-url> ViroCatch
+git clone https://github.com/CSB5/ViroCatch.git
 cd ViroCatch
 REPO_ROOT="$PWD"
 ```
@@ -42,8 +52,8 @@ Create and activate the tested Conda environment:
 conda env create -f environment.yml
 conda activate virocatch
 export PYTHONNOUSERSITE=1
-python -m pip install --no-cache-dir --retries 10 --timeout 120 -r requirements-runtime.txt
-python -m pip install -e .
+python -m pip install -e ".[readfish,analysis]"
+bash scripts/install_readfish_virocatch_patch.sh
 ```
 
 Confirm the analysis dependencies and minimap2 executable:
@@ -57,47 +67,35 @@ python analysis/compare_playback_outputs.py --help >/dev/null
 python analysis/plot_final_aef_wastewater_spikeins.py --help >/dev/null
 ```
 
-The environment used for the original analysis is recorded in
-[`tested_environment.md`](tested_environment.md).
+For a strict reproduction, use the versions in `inputs.example.yaml` and
+record any hardware or software differences.
 
 ## 2. Obtain and arrange the input data
 
 Obtain the authorized, de-identified playback-analysis data bundle associated
-with the manuscript. Before public release, the project must add the stable
-download URL, version, licence, and archive checksum here:
+with the manuscript. The source FAST5 and experiment bundle are awaiting data-
+owner approval for public release. The project must add the stable download
+URL, version, licence, and archive checksum to `inputs.example.yaml` before
+claiming that this workflow is publicly executable end to end.
+
+Arrange the extracted bundle as follows:
 
 ```text
-Dataset URL: <dataset-url>
-Dataset DOI: <dataset-doi>
-Dataset version: <dataset-version>
-Archive SHA-256: <sha256>
-```
-
-Arrange the extracted bundle as follows. Each `playback_outputs` directory may
-be the final MinKNOW run directory or a parent containing exactly one
-sequencing summary. Each `readfish_outputs` directory must contain exactly one
-readfish TSV and may also contain a readfish log and mapper PAF.
-
-```text
-virocatch-playback-data/
+.virocatch-assets/wastewater-playback-v1/
+├── playback/source.fast5
+├── configs/
+│   ├── minimap_targets_in.toml
+│   ├── virocatch_targets_in.toml
+│   ├── minimap_targets_out.toml
+│   └── virocatch_targets_out.toml
+├── runtime/
+│   ├── targets_in/
+│   └── targets_out/
 ├── metadata/
 │   ├── wastewater_spikeins.csv
 │   └── sample_selection.csv
-├── references/
-│   └── combined_references.fasta
-└── playback_readfish_virocatch_runs/
-    ├── minimap_targets_in/
-    │   ├── playback_outputs/
-    │   └── readfish_outputs/
-    ├── virocatch_targets_in/
-    │   ├── playback_outputs/
-    │   └── readfish_outputs/
-    ├── minimap_targets_out/
-    │   ├── playback_outputs/
-    │   └── readfish_outputs/
-    └── virocatch_targets_out/
-        ├── playback_outputs/
-        └── readfish_outputs/
+├── references/combined_references.fasta
+└── archived_runs/                 # Released outputs used for exact values
 ```
 
 The metadata CSV must retain the columns `Sample name`, `Description`,
@@ -109,27 +107,93 @@ barcode,plot_group,spike_in_level,target_contains
 <barcode>,<public plot label>,<display level>,<text identifying the truth target>
 ```
 
-Do not commit the populated sample-spec file. Its rows encode the private
-barcode, target, and spike-in mapping. Recorded copy amounts from the metadata
-are preserved only in ignored generated plotting tables.
+Do not commit the populated sample-spec file. Its rows encode the data-owner-
+controlled barcode, target, and spike-in mapping and should be distributed
+only with the approved bundle. Recorded copy amounts from the metadata are
+preserved only in ignored generated plotting tables.
 
-## 3. Set paths and validate inputs
+## 3. Run the four MinKNOW playbacks
 
-Set `DATA_ROOT` to the extracted data bundle. Generated outputs are written
-under the ignored `runs/` directory by default.
+The archived outputs reproduce the reported numeric values. A new real-time
+playback is an independent experimental reproduction and may vary because of
+scheduling, basecalling, GPU, and software-version differences.
+
+On the MinKNOW workstation, confirm that Dorado is available and validate all
+four released configurations before starting a playback:
 
 ```bash
-DATA_ROOT="/path/to/virocatch-playback-data"
-RUNS_DIR="$DATA_ROOT/playback_readfish_virocatch_runs"
+bash scripts/check_minknow_dorado.sh
+
+for condition in \
+  minimap_targets_in \
+  virocatch_targets_in \
+  minimap_targets_out \
+  virocatch_targets_out
+do
+  readfish validate \
+    ".virocatch-assets/wastewater-playback-v1/configs/${condition}.toml"
+done
+```
+
+Confirm from the approved manifest—not from filenames alone—that each TOML
+selects the intended method and targets-in or targets-out assets.
+
+Before each condition, start a fresh two-hour MinKNOW playback from the same
+released `source.fast5` on simulated position `MS00000`. Use the basecalling
+model recorded in `inputs.example.yaml`, wait until MinKNOW reports
+`Sequencing`, and then run the matching command. Do not run conditions
+simultaneously or combine failed and successful outputs.
+
+```bash
+# minimap2, targets included
+RUN_NAME=minimap_targets_in \
+OUTPUT_ROOT="$PWD/runs/minimap_targets_in" \
+TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/minimap_targets_in.toml" \
+bash scripts/run_readfish_playback.sh minimap
+
+# ViroCatch, targets included
+RUN_NAME=virocatch_targets_in \
+OUTPUT_ROOT="$PWD/runs/virocatch_targets_in" \
+TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_in.toml" \
+bash scripts/run_readfish_playback.sh virocatch
+
+# minimap2, targets excluded
+RUN_NAME=minimap_targets_out \
+OUTPUT_ROOT="$PWD/runs/minimap_targets_out" \
+TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/minimap_targets_out.toml" \
+bash scripts/run_readfish_playback.sh minimap
+
+# ViroCatch, targets excluded
+RUN_NAME=virocatch_targets_out \
+OUTPUT_ROOT="$PWD/runs/virocatch_targets_out" \
+TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_out.toml" \
+bash scripts/run_readfish_playback.sh virocatch
+```
+
+Before committing to four full runs, perform a five-minute smoke test for each
+condition and confirm that MinKNOW writes a sequencing summary and FASTQ files
+and that Readfish writes a TSV. Do not use smoke-test outputs for the reported
+two-hour comparison.
+
+For each successful condition, retain the MinKNOW sequencing summary,
+`fastq_pass/`, `fastq_fail/`, Readfish TSV and log, mapper PAF, environment
+record, repository commit, and the exact configuration and asset checksums.
+
+## 4. Select archived or newly generated outputs
+
+Use `archived_runs` to reproduce the reported values, or point `RUNS_DIR` at
+the equivalent directory containing newly generated runs. Each playback
+directory must contain exactly one sequencing summary. Each Readfish directory
+must contain exactly one TSV and may also contain its log and mapper PAF.
+Generated analysis outputs are written under the ignored `runs/` directory.
+
+```bash
+DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
+RUNS_DIR="$DATA_ROOT/archived_runs"
 OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
 TRUTH_REFERENCE="$DATA_ROOT/references/combined_references.fasta"
 METADATA_CSV="$DATA_ROOT/metadata/wastewater_spikeins.csv"
 SAMPLE_SPEC_CSV="$DATA_ROOT/metadata/sample_selection.csv"
-
-MINIMAP_SCRIPT="$REPO_ROOT/analysis/analyze_minimap_playback.py"
-VIROCATCH_SCRIPT="$REPO_ROOT/analysis/analyze_virocatch_playback.py"
-COMPARE_SCRIPT="$REPO_ROOT/analysis/compare_playback_outputs.py"
-FINAL_AEF_PLOT_SCRIPT="$REPO_ROOT/analysis/plot_final_aef_wastewater_spikeins.py"
 
 # Populate these from the authorized external experiment manifest.
 ANALYSIS_GROUP_1="<truth-target>=<comma-separated-barcodes>"
@@ -152,7 +216,7 @@ done
 Verify the data-bundle checksum against the checksum manifest distributed with
 the archive. Do not continue if any required file fails verification.
 
-## 4. Analysis parameters
+## 5. Analysis parameters
 
 The four analyses use the same post-hoc settings:
 
@@ -164,7 +228,7 @@ The four analyses use the same post-hoc settings:
 - Control target-base pseudocount: 1.0.
 - Provisional pseudocount AEF bins remain in CSV tables but are omitted from plots.
 
-Corrected AEF is calculated as:
+AEF is calculated as:
 
 ```text
 (adaptive target bases / adaptive total bases)
@@ -176,10 +240,10 @@ The commands below use `--rebuild-truth-cache` for a clean reproduction. This
 post-hoc mapping step is the slowest part of the workflow. After a successful
 run, omit the flag to reuse the compatible cache in the analysis output.
 
-## 5. Analyse minimap2 with targets in the index
+## 6. Analyse minimap2 with targets in the index
 
 ```bash
-python -u "$MINIMAP_SCRIPT" \
+python analysis/analyze_minimap_playback.py \
   --playback-dir "$RUNS_DIR/minimap_targets_in/playback_outputs" \
   --readfish-dir "$RUNS_DIR/minimap_targets_in/readfish_outputs" \
   --output-dir "$OUTPUTS_DIR/minimap_targets_in" \
@@ -193,10 +257,10 @@ python -u "$MINIMAP_SCRIPT" \
   --rebuild-truth-cache
 ```
 
-## 6. Analyse ViroCatch with targets in the index and model
+## 7. Analyse ViroCatch with targets in the index and model
 
 ```bash
-python -u "$VIROCATCH_SCRIPT" \
+python analysis/analyze_virocatch_playback.py \
   --playback-dir "$RUNS_DIR/virocatch_targets_in/playback_outputs" \
   --readfish-dir "$RUNS_DIR/virocatch_targets_in/readfish_outputs" \
   --output-dir "$OUTPUTS_DIR/virocatch_targets_in" \
@@ -210,10 +274,10 @@ python -u "$VIROCATCH_SCRIPT" \
   --rebuild-truth-cache
 ```
 
-## 7. Analyse minimap2 with targets outside the index
+## 8. Analyse minimap2 with targets outside the index
 
 ```bash
-python -u "$MINIMAP_SCRIPT" \
+python analysis/analyze_minimap_playback.py \
   --playback-dir "$RUNS_DIR/minimap_targets_out/playback_outputs" \
   --readfish-dir "$RUNS_DIR/minimap_targets_out/readfish_outputs" \
   --output-dir "$OUTPUTS_DIR/minimap_targets_out" \
@@ -227,10 +291,10 @@ python -u "$MINIMAP_SCRIPT" \
   --rebuild-truth-cache
 ```
 
-## 8. Analyse ViroCatch with targets outside the index and model
+## 9. Analyse ViroCatch with targets outside the index and model
 
 ```bash
-python -u "$VIROCATCH_SCRIPT" \
+python analysis/analyze_virocatch_playback.py \
   --playback-dir "$RUNS_DIR/virocatch_targets_out/playback_outputs" \
   --readfish-dir "$RUNS_DIR/virocatch_targets_out/readfish_outputs" \
   --output-dir "$OUTPUTS_DIR/virocatch_targets_out" \
@@ -244,10 +308,10 @@ python -u "$VIROCATCH_SCRIPT" \
   --rebuild-truth-cache
 ```
 
-## 9. Compare methods with targets included
+## 10. Compare methods with targets included
 
 ```bash
-python -u "$COMPARE_SCRIPT" \
+python analysis/compare_playback_outputs.py \
   --analysis "Minimap-only=$OUTPUTS_DIR/minimap_targets_in" \
   --analysis "ViroCatch=$OUTPUTS_DIR/virocatch_targets_in" \
   --column-title "Minimap-only=Minimap-only AEF — index includes targets" \
@@ -256,10 +320,10 @@ python -u "$COMPARE_SCRIPT" \
   --output-dir "$OUTPUTS_DIR/comparisons/targets_in"
 ```
 
-## 10. Compare methods with targets excluded
+## 11. Compare methods with targets excluded
 
 ```bash
-python -u "$COMPARE_SCRIPT" \
+python analysis/compare_playback_outputs.py \
   --analysis "Minimap-only=$OUTPUTS_DIR/minimap_targets_out" \
   --analysis "ViroCatch=$OUTPUTS_DIR/virocatch_targets_out" \
   --column-title "Minimap-only=Minimap-only AEF — index excludes targets" \
@@ -271,26 +335,29 @@ python -u "$COMPARE_SCRIPT" \
 Each comparison writes `comparison_manifest.json` plus CSV, TSV, and Markdown
 AEF summaries under its `tables/` directory.
 
-## 11. Generate the final wastewater spike-in figure
+## 12. Generate the final wastewater spike-in plot
 
 ```bash
 GENOMES_IN_SUMMARY="$OUTPUTS_DIR/comparisons/targets_in/tables/aef_comparison_summary.csv"
 GENOMES_OUT_SUMMARY="$OUTPUTS_DIR/comparisons/targets_out/tables/aef_comparison_summary.csv"
 FINAL_AEF_OUTPUT_DIR="$OUTPUTS_DIR/comparisons/final_aef_wastewater_spikeins"
 
-python -u "$FINAL_AEF_PLOT_SCRIPT" \
+python analysis/plot_final_aef_wastewater_spikeins.py \
   --metadata "$METADATA_CSV" \
   --sample-spec "$SAMPLE_SPEC_CSV" \
   --genomes-in "$GENOMES_IN_SUMMARY" \
   --genomes-out "$GENOMES_OUT_SUMMARY" \
-  --output-dir "$FINAL_AEF_OUTPUT_DIR"
+  --output-dir "$FINAL_AEF_OUTPUT_DIR" \
+  --compact-panel
 ```
 
-The figure uses the manuscript method colors `#1f77b4` for minimap2 and
-`#2ca02c` for ViroCatch. It exports the exact plotting data alongside PNG,
-SVG, and PDF figures.
+The `--compact-panel` option generates a compact `5.63 × 2.89` inch version of
+the final wastewater comparison plot with editable SVG text,
+Enterovirus/Rhinovirus labels, no values printed above the bars, and the method colors `#1f77b4` for
+minimap2 and `#2ca02c` for ViroCatch. It exports the exact plotting data
+alongside PNG, SVG, and PDF figures.
 
-## 12. Validate the reproduction
+## 13. Validate the reproduction
 
 Confirm the four analysis manifests:
 
@@ -314,9 +381,9 @@ test -s "$GENOMES_OUT_SUMMARY" && echo "OK: genomes-out comparison"
 
 for final_file in \
   final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_plot_data.csv \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.png \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.svg \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.pdf
+  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.png \
+  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.svg \
+  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.pdf
 do
   test -s "$FINAL_AEF_OUTPUT_DIR/$final_file" && echo "OK: $final_file"
 done
@@ -370,9 +437,9 @@ runs/manuscript_playback_analysis/
     │   └── tables/aef_comparison_summary.csv
     └── final_aef_wastewater_spikeins/
         ├── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_plot_data.csv
-        ├── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.png
-        ├── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.svg
-        └── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch.pdf
+        ├── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.png
+        ├── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.svg
+        └── final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.pdf
 ```
 
 ## Troubleshooting

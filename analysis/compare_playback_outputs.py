@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Compare two or more corrected-AEF playback analysis output folders.
+"""Compare two or more AEF playback analysis output folders.
 
 Each --analysis argument has the form LABEL=OUTPUT_DIR. The script discovers
 barcode/target AEF and viral-coverage tables produced by the minimap-only and
-ViroCatch corrected-AEF analysis scripts.
+ViroCatch AEF analysis scripts.
 """
 
 from __future__ import annotations
@@ -21,6 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+
+from _cli import run_cli
 
 
 METRIC_COLUMNS = ["Precision", "Recall", "Specificity", "F1-score", "Accuracy"]
@@ -49,7 +51,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
             "Generate combined AEF, viral-coverage, metric, and side-by-side "
-            "diagnostic comparisons from two or more corrected-AEF outputs."
+            "diagnostic comparisons from two or more AEF outputs."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
@@ -847,4 +849,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_cli(main))

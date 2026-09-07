@@ -5,12 +5,12 @@ export PYTHONNOUSERSITE=1
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
-python -m compileall -q analysis scripts src readfish_plugin
+python -m compileall -q analysis scripts src readfish_plugin tests
 python analysis/analyze_minimap_playback.py --help >/dev/null
 python analysis/analyze_virocatch_playback.py --help >/dev/null
 python analysis/compare_playback_outputs.py --help >/dev/null
 python analysis/plot_final_aef_wastewater_spikeins.py --help >/dev/null
-python analysis/run_pair.py --help >/dev/null
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_*.py'
 bash -n scripts/*.sh
 
 release_markers_found=0

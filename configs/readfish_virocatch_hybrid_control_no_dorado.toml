@@ -1,15 +1,15 @@
 [caller_settings.no_op]
 
 [mapper_settings.virocatch]
-fn_idx_in = "assets/indexes/sr_train_matched_k13_w5.mmi"
+fn_idx_in = "assets/indexes/virocatch_index.mmi"
 preset = "sr"
 best_n = 5
 n_threads = 8
 mapq_threshold = 0
 min_cnn_bases = 200
 max_cnn_bases = 1000
-checkpoint = "assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt"
-ml_config = "configs/train_ani_dna_cnn_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k.yaml"
+checkpoint = "assets/models/virocatch_model.ckpt"
+ml_config = "configs/virocatch_model_runtime.yaml"
 ml_config_root = "."
 cnn_threshold_200bp = 0.48
 cnn_threshold_400bp = 0.03

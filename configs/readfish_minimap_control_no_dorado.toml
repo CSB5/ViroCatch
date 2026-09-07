@@ -1,7 +1,7 @@
 [caller_settings.no_op]
 
 [mapper_settings.mappy_rs]
-fn_idx_in = "assets/indexes/sr_train_matched_k13_w5.mmi"
+fn_idx_in = "assets/indexes/virocatch_index.mmi"
 preset = "sr"
 best_n = 5
 n_threads = 8

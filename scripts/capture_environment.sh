@@ -11,9 +11,23 @@ git -C "${REPO_ROOT}" rev-parse HEAD >"${OUTPUT_DIR}/git_commit.txt"
 git -C "${REPO_ROOT}" status --short >"${OUTPUT_DIR}/git_status.txt"
 python --version >"${OUTPUT_DIR}/python_version.txt" 2>&1
 python -m pip freeze >"${OUTPUT_DIR}/pip_freeze.txt"
-readfish --version >"${OUTPUT_DIR}/readfish_version.txt" 2>&1
-dpkg-query -W >"${OUTPUT_DIR}/dpkg_packages.txt"
-nvidia-smi -q >"${OUTPUT_DIR}/nvidia_smi.txt" 2>&1 || true
+if command -v readfish >/dev/null 2>&1; then
+    readfish --version >"${OUTPUT_DIR}/readfish_version.txt" 2>&1 \
+        || printf '%s\n' "readfish --version failed" >>"${OUTPUT_DIR}/readfish_version.txt"
+else
+    printf '%s\n' "readfish is not installed or is not on PATH" >"${OUTPUT_DIR}/readfish_version.txt"
+fi
+if command -v dpkg-query >/dev/null 2>&1; then
+    dpkg-query -W >"${OUTPUT_DIR}/dpkg_packages.txt" 2>&1 \
+        || printf '%s\n' "dpkg-query failed" >>"${OUTPUT_DIR}/dpkg_packages.txt"
+else
+    printf '%s\n' "dpkg-query is not available on this system" >"${OUTPUT_DIR}/dpkg_packages.txt"
+fi
+if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi -q >"${OUTPUT_DIR}/nvidia_smi.txt" 2>&1 || true
+else
+    printf '%s\n' "nvidia-smi is not available on this system" >"${OUTPUT_DIR}/nvidia_smi.txt"
+fi
 
 if command -v conda >/dev/null 2>&1; then
     conda env export --no-builds >"${OUTPUT_DIR}/conda_environment.yml"
@@ -24,9 +38,5 @@ fi
     cd "${REPO_ROOT}/assets"
     sha256sum -c checksums.sha256
 ) >"${OUTPUT_DIR}/asset_checksum_validation.txt" 2>&1 || true
-(
-    cd "${REPO_ROOT}/data"
-    sha256sum -c checksums.sha256
-) >"${OUTPUT_DIR}/data_checksum_validation.txt" 2>&1 || true
 
 echo "Captured environment in ${OUTPUT_DIR}"

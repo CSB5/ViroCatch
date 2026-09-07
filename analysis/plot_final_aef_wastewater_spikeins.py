@@ -10,7 +10,15 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
+matplotlib.rcParams.update(
+    {
+        "svg.fonttype": "none",
+        "text.usetex": False,
+    }
+)
 import matplotlib.pyplot as plt
+
+from _cli import run_cli
 
 
 CONTEXT_ORDER = ["genomes in", "genomes out"]
@@ -34,6 +42,14 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--genomes-in", type=Path, required=True)
     result.add_argument("--genomes-out", type=Path, required=True)
     result.add_argument("--output-dir", type=Path, required=True)
+    result.add_argument(
+        "--compact-panel",
+        action="store_true",
+        help=(
+            "Generate the compact 5.63 x 2.89 inch final comparison plot with "
+            "editable SVG text, virus labels, and no bar-value annotations"
+        ),
+    )
     return result
 
 
@@ -226,6 +242,8 @@ def draw_plot(
     output_stem: Path,
     group_order: list[str],
     level_order: list[str],
+    *,
+    compact_panel: bool = False,
 ) -> None:
     values = {
         (
@@ -237,11 +255,13 @@ def draw_plot(
         for row in rows
     }
 
-    fig, ax = plt.subplots(figsize=(14.5, 6.4))
+    fig, ax = plt.subplots(
+        figsize=(5.63, 2.89) if compact_panel else (14.5, 6.4)
+    )
     bar_width = 0.34
     level_step = 0.88
-    context_gap = 0.72
-    group_gap = 1.12
+    context_gap = 0.55 if compact_panel else 0.72
+    group_gap = 0.70 if compact_panel else 1.12
     tick_positions: list[float] = []
     tick_labels: list[str] = []
     context_spans: list[tuple[str, float, float]] = []
@@ -273,6 +293,7 @@ def draw_plot(
                         value,
                         width=bar_width,
                         color=COLORS[method],
+                        alpha=0.88 if compact_panel else 1.0,
                         label=(
                             method
                             if group_index == 0
@@ -282,16 +303,17 @@ def draw_plot(
                         ),
                         zorder=3,
                     )
-                    ax.annotate(
-                        f"{value:.2f}",
-                        (x_value, value),
-                        xytext=(0, 4),
-                        textcoords="offset points",
-                        ha="center",
-                        va="bottom",
-                        fontsize=9,
-                        annotation_clip=False,
-                    )
+                    if not compact_panel:
+                        ax.annotate(
+                            f"{value:.2f}",
+                            (x_value, value),
+                            xytext=(0, 4),
+                            textcoords="offset points",
+                            ha="center",
+                            va="bottom",
+                            fontsize=9,
+                            annotation_clip=False,
+                        )
                 cursor += level_step
             context_end = cursor - level_step
             context_spans.append((context, context_start, context_end))
@@ -304,76 +326,121 @@ def draw_plot(
 
     max_value = max(float(row["final_aef_2h"]) for row in rows)
     ax.set_ylim(0, max_value * 1.17)
-    ax.set_ylabel("Final AEF (2h)", fontsize=16, fontweight="bold")
+    if not compact_panel:
+        ax.set_ylabel("Final AEF (2h)", fontsize=16, fontweight="bold")
     ax.set_xticks(tick_positions, tick_labels)
-    ax.tick_params(axis="x", labelsize=12)
-    ax.tick_params(axis="y", labelsize=13)
-    ax.grid(True, axis="y", alpha=0.25, zorder=0)
+    if compact_panel:
+        ax.tick_params(axis="x", labelsize=6, width=0.7, length=2.5, pad=2)
+        ax.tick_params(axis="y", labelsize=6, width=0.7, length=2.5, pad=2)
+        ax.grid(
+            True,
+            axis="y",
+            color="#b0b0b0",
+            linewidth=0.5,
+            alpha=0.30,
+            zorder=0,
+        )
+    else:
+        ax.tick_params(axis="x", labelsize=12)
+        ax.tick_params(axis="y", labelsize=13)
+        ax.grid(True, axis="y", alpha=0.25, zorder=0)
     ax.axhline(1.0, color="0.45", linestyle="--", linewidth=1.1, zorder=1)
-    ax.set_title(
-        "Final AEF after 2-hour wastewater spike-in playback",
-        fontsize=18,
-        pad=15,
-    )
-    ax.legend(
-        loc="upper right",
-        frameon=True,
-        facecolor="white",
-        framealpha=1.0,
-        fontsize=14,
-    )
+    if compact_panel:
+        group_divider = (group_spans[0][2] + group_spans[1][1]) / 2
+        ax.axvline(
+            group_divider,
+            color="0.55",
+            linestyle="--",
+            linewidth=1.0,
+            zorder=2,
+        )
+        ax.spines["top"].set_visible(False)
+        legend = ax.legend(
+            loc="upper right",
+            fontsize=6.8,
+            frameon=True,
+            framealpha=1.0,
+            facecolor="white",
+            edgecolor="#bfbfbf",
+            borderpad=0.5,
+            labelspacing=0.4,
+            handlelength=1.8,
+            handletextpad=0.6,
+        )
+        legend.get_frame().set_linewidth(0.6)
+    else:
+        ax.set_title(
+            "Final AEF after 2-hour wastewater spike-in playback",
+            fontsize=18,
+            pad=15,
+        )
+        ax.legend(
+            loc="upper right",
+            frameon=True,
+            facecolor="white",
+            framealpha=1.0,
+            fontsize=14,
+        )
 
     axis_transform = ax.get_xaxis_transform()
+    spike_y = -0.050 if compact_panel else -0.055
+    context_line_y = -0.070 if compact_panel else -0.075
+    context_text_y = -0.100 if compact_panel else -0.115
+    group_line_y = -0.145 if compact_panel else -0.175
+    group_text_y = -0.175 if compact_panel else -0.215
     ax.text(
         -0.075,
-        -0.055,
+        spike_y,
         "Spike-in level:",
         transform=ax.transAxes,
         ha="left",
         va="center",
-        fontsize=11,
+        fontsize=6 if compact_panel else 11,
         color="0.45",
         clip_on=False,
     )
     for context, start, end in context_spans:
         ax.plot(
             [start - 0.34, end + 0.34],
-            [-0.075, -0.075],
+            [context_line_y, context_line_y],
             transform=axis_transform,
             color="black",
-            linewidth=1.2,
+            linewidth=0.6 if compact_panel else 1.2,
             clip_on=False,
         )
         ax.text(
             (start + end) / 2,
-            -0.115,
+            context_text_y,
             context,
             transform=axis_transform,
             ha="center",
             va="top",
-            fontsize=14,
+            fontsize=6.5 if compact_panel else 14,
         )
     for group, start, end in group_spans:
         ax.plot(
             [start - 0.34, end + 0.34],
-            [-0.175, -0.175],
+            [group_line_y, group_line_y],
             transform=axis_transform,
             color="black",
-            linewidth=1.4,
+            linewidth=0.7 if compact_panel else 1.4,
             clip_on=False,
         )
         ax.text(
             (start + end) / 2,
-            -0.215,
+            group_text_y,
             group,
             transform=axis_transform,
             ha="center",
             va="top",
-            fontsize=17,
+            fontsize=8 if compact_panel else 17,
             fontweight="bold",
         )
 
-    fig.subplots_adjust(left=0.08, right=0.985, top=0.88, bottom=0.28)
+    if compact_panel:
+        fig.subplots_adjust(left=0.075, right=0.99, top=0.96, bottom=0.31)
+    else:
+        fig.subplots_adjust(left=0.08, right=0.985, top=0.88, bottom=0.28)
     for suffix in (".png", ".svg", ".pdf"):
         options = {"dpi": 300} if suffix == ".png" else {}
         fig.savefig(output_stem.with_suffix(suffix), **options)
@@ -383,7 +450,6 @@ def draw_plot(
 def main() -> None:
     args = parser().parse_args()
     output_dir = args.output_dir.expanduser().resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
     sample_specs, group_order, level_order = read_sample_specs(
         args.sample_spec.expanduser().resolve()
     )
@@ -403,11 +469,21 @@ def main() -> None:
         )
     )
     sort_rows(rows, group_order, level_order)
-    output_stem = output_dir / OUTPUT_NAME
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output_name = OUTPUT_NAME
+    if args.compact_panel:
+        output_name += "_compact_panel"
+    output_stem = output_dir / output_name
     write_plot_data(rows, output_dir / f"{OUTPUT_NAME}_plot_data.csv")
-    draw_plot(rows, output_stem, group_order, level_order)
+    draw_plot(
+        rows,
+        output_stem,
+        group_order,
+        level_order,
+        compact_panel=args.compact_panel,
+    )
     print(f"Wrote {len(rows)} plotting rows and figures to {output_dir}")
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_cli(main))

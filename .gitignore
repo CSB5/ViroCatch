@@ -10,6 +10,8 @@ __pycache__/
 venv/
 env/
 *.egg-info/
+build/
+dist/
 .env
 .env.*
 !.env.example
@@ -80,9 +82,3 @@ reference_databases/
 
 # External reproducibility data
 .virocatch-assets/
-data/playback/*
-!data/playback/.gitkeep
-data/references/*
-!data/references/.gitkeep
-data/metadata/*
-!data/metadata/*.example.csv

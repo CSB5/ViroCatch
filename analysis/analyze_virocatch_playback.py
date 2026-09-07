@@ -27,7 +27,6 @@ import re
 import sys
 import time
 from pathlib import Path
-from typing import Sequence
 
 import matplotlib
 
@@ -36,6 +35,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+from _cli import run_cli
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 if str(SCRIPT_DIR) not in sys.path:
@@ -47,13 +48,13 @@ VIROCATCH_POSITIVE_MODES = {"virus"}
 VIROCATCH_NEGATIVE_MODES = {"non_virus"}
 VIROCATCH_CLASSIFIED_MODES = VIROCATCH_POSITIVE_MODES | VIROCATCH_NEGATIVE_MODES
 
-# Keep one implementation of the corrected formula so the two scripts cannot drift.
+# Keep one implementation of the AEF formula so the two scripts cannot drift.
 cumulative_aef_and_coverage = common.cumulative_aef_and_coverage
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = common.build_parser()
-    parser.description = "Barcode-specific ViroCatch playback analysis with corrected target-fraction AEF."
+    parser.description = "Barcode-specific ViroCatch playback analysis with target-fraction AEF."
     parser.epilog = """
 Example:
   %(prog)s --playback-dir RUN_DIR --readfish-dir READFISH_DIR \\
@@ -63,46 +64,6 @@ Example:
 """
     parser.set_defaults(adaptive_condition="virocatch", adaptive_label="virocatch", run_label="ViroCatch")
     return parser
-
-
-def find_recursive(root: Path, patterns: Sequence[str], label: str, required: bool = True) -> Path | None:
-    matches: list[Path] = []
-    for pattern in patterns:
-        matches.extend(root.rglob(pattern))
-    matches = sorted({path.resolve() for path in matches if path.is_file()})
-    if not matches and not required:
-        return None
-    if len(matches) != 1:
-        raise FileNotFoundError(f"Expected one {label} below {root}, found {len(matches)}: {matches}")
-    return matches[0]
-
-
-def resolve_inputs(args: argparse.Namespace) -> dict[str, Path | None]:
-    playback_input = args.playback_dir.resolve()
-    readfish_input = args.readfish_dir.resolve()
-    sequencing_summary = args.sequencing_summary.resolve() if args.sequencing_summary else find_recursive(
-        playback_input, ["sequencing_summary*.txt", "sequencing_summary*.tsv"], "sequencing summary"
-    )
-    readfish_tsv = args.readfish_tsv.resolve() if args.readfish_tsv else find_recursive(
-        readfish_input, ["*readfish*.tsv"], "readfish TSV"
-    )
-    readfish_log = args.readfish_log.resolve() if args.readfish_log else find_recursive(
-        readfish_input, ["*readfish*.log"], "readfish log", required=False
-    )
-    paths = {
-        "playback_dir": sequencing_summary.parent,
-        "readfish_dir": readfish_tsv.parent,
-        "sequencing_summary": sequencing_summary,
-        "readfish_tsv": readfish_tsv,
-        "readfish_log": readfish_log,
-        "truth_reference": args.truth_reference.resolve(),
-        "output_dir": args.output_dir.resolve(),
-    }
-    for label in ("playback_dir", "readfish_dir", "sequencing_summary", "readfish_tsv", "truth_reference"):
-        path = paths[label]
-        if path is None or not path.exists():
-            raise FileNotFoundError(f"Missing {label}: {path}")
-    return paths
 
 
 def collapse_readfish_per_read(
@@ -789,14 +750,9 @@ def write_manifest(
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.mapq_min < 0:
-        raise ValueError("--mapq-min must be non-negative")
-    if args.time_bin_seconds <= 0:
-        raise ValueError("--time-bin-seconds must be greater than zero")
-    if args.control_target_pseudocount <= 0:
-        raise ValueError("--control-target-pseudocount must be greater than zero")
+    common.validate_analysis_args(args)
     groups = common.parse_analysis_groups(args)
-    paths = resolve_inputs(args)
+    paths = common.resolve_inputs(args, include_mapped_chunks=False)
     output_dir = Path(paths["output_dir"])
     plot_root = output_dir / "plots"
     table_root = output_dir / "tables"
@@ -850,4 +806,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_cli(main))

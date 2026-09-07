@@ -1,16 +1,99 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "viral-poc"
+name = "virocatch"
 version = "0.1.0"
-description = "ViroCatch viral classifier prototype code"
+description = "Hybrid viral nanopore adaptive sampling classifier"
+readme = "README.md"
 requires-python = ">=3.10"
-dependencies = []
+authors = [
+    { name = "CSB5" },
+]
+license = "GPL-3.0-only"
+license-files = [
+    "LICENSE",
+    "LICENSES/*",
+    "NOTICE.md",
+    "readfish_plugin/LICENSE",
+    "THIRD_PARTY_NOTICES.md",
+]
+keywords = [
+    "adaptive sampling",
+    "bioinformatics",
+    "nanopore sequencing",
+    "viral detection",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Science/Research",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+]
+dependencies = [
+    "numpy>=1.24",
+    "pytorch-lightning>=2.1",
+    "PyYAML>=6.0",
+    "torch>=2.1",
+]
+
+[project.optional-dependencies]
+analysis = [
+    "biopython>=1.81",
+    "matplotlib>=3.7",
+    "pandas>=2.0",
+    "seaborn>=0.12",
+]
+evaluation = [
+    "scikit-learn>=1.2",
+]
+readfish = [
+    "attrs>=23",
+    "cattrs>=23",
+    "mappy-rs==0.0.7",
+    "minknow-api==6.10.1",
+    "ont-pybasecall-client-lib==7.13.6",
+    "packaging>=23",
+    "pandas>=2.0",
+    "readfish==2024.3.0",
+    "rtoml>=0.10",
+]
+dev = [
+    "virocatch[analysis,evaluation]",
+    "build>=1.2",
+    "ruff==0.16.4",
+    "twine>=5",
+]
+
+[project.urls]
+Homepage = "https://github.com/CSB5/ViroCatch"
+Documentation = "https://github.com/CSB5/ViroCatch#readme"
+Repository = "https://github.com/CSB5/ViroCatch"
+Issues = "https://github.com/CSB5/ViroCatch/issues"
+Changelog = "https://github.com/CSB5/ViroCatch/blob/main/CHANGELOG.md"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["viral_poc*"]
+
+[tool.ruff]
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# Preserve the supervisor-authored research implementation byte-for-byte while
+# still checking it for syntax failures and undefined names.
+"src/viral_poc/*.py" = ["F401", "F541", "F841"]
+# The experiment-tested Readfish patch is preserved without cleanup edits.
+"readfish_plugin/*.py" = ["F401", "F811"]

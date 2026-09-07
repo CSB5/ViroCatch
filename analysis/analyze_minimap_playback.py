@@ -27,7 +27,7 @@ import re
 import time
 from collections import defaultdict
 from pathlib import Path
-from typing import Iterable, Iterator, Sequence
+from typing import Iterator, Sequence
 
 import matplotlib
 
@@ -36,6 +36,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+
+from _cli import run_cli
 
 try:
     import mappy as mp
@@ -99,17 +101,6 @@ Examples:
             "Cannot be combined with --target-species/--barcodes."
         ),
     )
-    parser.add_argument(
-        "--classifier-target-contigs",
-        action="append",
-        default=[],
-        metavar="SPECIES=CONTIG1,CONTIG2",
-        help=(
-            "Deprecated compatibility option; barcode-level viral/non-viral confusion matrices do not require "
-            "species-to-online-reference mappings."
-        ),
-    )
-
     parser.add_argument("--adaptive-condition", default="virocatch", help="Condition value used by readfish for adaptive channels.")
     parser.add_argument("--adaptive-label", default="minimap_only", help="Label used for adaptive results and plots.")
     parser.add_argument("--run-label", default="Minimap-only")
@@ -155,24 +146,6 @@ def parse_analysis_groups(args: argparse.Namespace) -> list[tuple[str, list[str]
     return groups
 
 
-def parse_classifier_target_contigs(
-    specs: Sequence[str], _groups: Sequence[tuple[str, Sequence[str]]]
-) -> dict[str, set[str]]:
-    mappings: dict[str, set[str]] = defaultdict(set)
-    for spec in specs:
-        if "=" not in spec:
-            raise ValueError(
-                f"Invalid --classifier-target-contigs {spec!r}; expected SPECIES=CONTIG1,CONTIG2"
-            )
-        species, contig_text = spec.split("=", 1)
-        species = species.strip()
-        contigs = {item.strip() for item in contig_text.split(",") if item.strip()}
-        if not species or not contigs:
-            raise ValueError(f"Invalid --classifier-target-contigs {spec!r}")
-        mappings[species].update(contigs)
-    return dict(mappings)
-
-
 def find_one(root: Path, patterns: Sequence[str], label: str, required: bool = True) -> Path | None:
     matches: list[Path] = []
     for pattern in patterns:
@@ -185,7 +158,9 @@ def find_one(root: Path, patterns: Sequence[str], label: str, required: bool = T
     return matches[0]
 
 
-def resolve_inputs(args: argparse.Namespace) -> dict[str, Path | None]:
+def resolve_inputs(
+    args: argparse.Namespace, *, include_mapped_chunks: bool = True
+) -> dict[str, Path | None]:
     playback_dir = args.playback_dir.resolve()
     readfish_dir = args.readfish_dir.resolve()
     sequencing_summary = args.sequencing_summary.resolve() if args.sequencing_summary else find_one(
@@ -197,9 +172,11 @@ def resolve_inputs(args: argparse.Namespace) -> dict[str, Path | None]:
     readfish_log = args.readfish_log.resolve() if args.readfish_log else find_one(
         readfish_dir, ["*readfish*.log"], "readfish log", required=False
     )
-    mapped_chunks_paf = args.mapped_chunks_paf.resolve() if args.mapped_chunks_paf else find_one(
-        readfish_dir, ["mapped_chunks*.paf"], "online minimap PAF", required=False
-    )
+    mapped_chunks_paf = None
+    if include_mapped_chunks:
+        mapped_chunks_paf = args.mapped_chunks_paf.resolve() if args.mapped_chunks_paf else find_one(
+            readfish_dir, ["mapped_chunks*.paf"], "online minimap PAF", required=False
+        )
     paths = {
         "playback_dir": sequencing_summary.parent,
         "readfish_dir": readfish_tsv.parent,
@@ -223,6 +200,15 @@ def slug(value: str) -> str:
 
 def safe_div(num: float, den: float) -> float:
     return float(num) / float(den) if den and not pd.isna(den) else math.nan
+
+
+def validate_analysis_args(args: argparse.Namespace) -> None:
+    if args.mapq_min < 0:
+        raise ValueError("--mapq-min must be non-negative")
+    if args.time_bin_seconds <= 0:
+        raise ValueError("--time-bin-seconds must be greater than zero")
+    if args.control_target_pseudocount <= 0:
+        raise ValueError("--control-target-pseudocount must be greater than zero")
 
 
 def parse_fasta_lengths(reference_path: Path) -> tuple[dict[str, int], dict[str, str]]:
@@ -960,7 +946,7 @@ def parse_batch_timing(log_path: Path | None) -> pd.DataFrame:
 def batch_timing_plot_components(
     batch: pd.DataFrame, mapper_label: str
 ) -> list[tuple[str, str]]:
-    """Return accurate timing labels for legacy and corrected readfish logs."""
+    """Return accurate timing labels for legacy and current Readfish logs."""
     legacy_lazy_basecall = (
         batch["basecall"].max() <= 0.001
         and batch["split"].median() > 0.05
@@ -1173,7 +1159,6 @@ def write_manifest(
             "notebook_compatibility": "observed-outcome confusion follows data_analysis_playback.ipynb end_reason rule using barcode-level viral/non-viral truth",
         },
         "groups": [{"target_species": species, "barcodes": barcodes} for species, barcodes in groups],
-        "classifier_target_contigs": args.classifier_target_contigs,
         "paths": {key: str(value) if value is not None else None for key, value in paths.items()},
         "truth_cache": str(cache),
         "mapq_min": args.mapq_min,
@@ -1193,14 +1178,8 @@ def write_manifest(
 
 def main() -> None:
     args = build_parser().parse_args()
-    if args.mapq_min < 0:
-        raise ValueError("--mapq-min must be non-negative")
-    if args.time_bin_seconds <= 0:
-        raise ValueError("--time-bin-seconds must be greater than zero")
-    if args.control_target_pseudocount <= 0:
-        raise ValueError("--control-target-pseudocount must be greater than zero")
+    validate_analysis_args(args)
     groups = parse_analysis_groups(args)
-    parse_classifier_target_contigs(args.classifier_target_contigs, groups)
     paths = resolve_inputs(args)
     output_dir = Path(paths["output_dir"])
     plot_root = output_dir / "plots"
@@ -1249,4 +1228,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(run_cli(main))

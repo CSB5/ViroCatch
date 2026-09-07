@@ -33,10 +33,10 @@ The following mappings were verified by direct comparison with that commit:
 | `readfish_plugin/targets.py` | `src/readfish/entry_points/targets.py` | ViroCatch decision/action handling and diagnostic logging |
 
 `readfish_plugin/virocatch.py` is a ViroCatch wrapper selecting the modified
-aligner. `scripts/install_readfish_virocatch_patch.sh` copies the five modified
-modules over an installed ReadFish package and installs that wrapper.
+aligner. The `scripts/install_readfish_virocatch_patch.sh` installer copies the
+five modified modules over an installed Readfish package and installs that wrapper.
 
-### Unresolved ReadFish license conflict
+### ReadFish licensing record and release treatment
 
 This conflict is not resolved:
 
@@ -47,14 +47,15 @@ This conflict is not resolved:
   `dist-info/licenses/LICENSE` is byte-for-byte identical to the tag's GPLv3
   license text.
 
-The upstream files examined do not carry per-file license or copyright
+The upstream files examined do not carry per-file licence or copyright
 headers. Package author metadata is not treated as proof of copyright
 ownership. ViroCatch therefore does not label these ambiguous files as MIT.
-GPL-3.0-only is used for the combined ViroCatch work as the conservative
-release position while modified ReadFish source is distributed. An
-authoritative statement from the relevant ReadFish rightsholders is still
-needed to resolve the upstream conflict and identify the required copyright
-notice.
+For this source release, the complete licence in the upstream tag is treated as
+the conservative basis for distributing the copied and modified ReadFish
+files, and the combined ViroCatch source is released under GPL-3.0-only. The
+contradictory MIT metadata is recorded here rather than silently discarded.
+This release treatment documents the project's conservative decision; it does
+not resolve the inconsistency in the upstream materials.
 
 ## ReadFish `read_until` material
 
@@ -71,40 +72,6 @@ package, environment, or container is redistributed, retain the covered
 files' notices, provide the MPL-2.0 text, and make the corresponding source for
 MPL-covered executable-form material available as the MPL requires.
 
-## SimReadUntil and nested licenses
-
-The files `src/viral_poc/simreaduntil_virocatch.py` and
-`src/viral_poc/simreaduntil_realtime_readiness.py` import the separately
-installed [SimReadUntil](https://github.com/ratschlab/sim_read_until) package.
-No SimReadUntil source is vendored and no version is pinned in the release
-environment. The exact version used by the historical work is unresolved.
-
-For reference, upstream commit
-`785beee0b2e3c99d74a89e69241777747b28f79a` was inspected during this audit.
-Its root `LICENSE` is MIT with copyright notice:
-
-> Copyright (c) 2023 Maximilian Mordig, Andre Kahles, Gunnar Raetsch
-
-However, both `src/simreaduntil/shared_utils/LICENSE` and
-`src/simreaduntil/simulator/LICENSE` contain GNU GPL version 3 license text.
-Thus SimReadUntil cannot be summarized safely as uniformly MIT. Preserve all
-of its root and nested license files if SimReadUntil is ever vendored or
-redistributed, and record the exact version or commit first.
-
-## ReadBouncer
-
-ReadBouncer 1.2.2 was used as an external comparator in the study associated
-with ViroCatch. It is not required to install, deploy, or use ViroCatch, and
-this deployment repository does not bundle ReadBouncer source, executables,
-benchmarking workflows, or result payloads. The paper's measured benchmarking
-materials and result provenance are maintained separately from this
-repository.
-
-The [ReadBouncer project](https://gitlab.com/dacs-hpi/readbouncer) and its
-paper describe it as GPL-3.0 software. If ReadBouncer source or an executable
-is distributed in a future release, preserve its notices and GPL text and
-satisfy the applicable source-code requirements.
-
 ## Other software and methods
 
 - **minimap2/mappy 2.30.** `environment.yml` installs `mappy=2.30`; local code
@@ -112,32 +79,26 @@ satisfy the applicable source-code requirements.
   `79c9cc186b95f50bd899f69b48eba995ced810c6`, is MIT licensed. Preserve its
   copyright and permission notice if its code or binaries are redistributed.
 - **mappy-rs 0.0.7.** Installed as a dependency and imported by the modified
-  plugin. Its wheel contains an MIT license and copyright notice for Rory Munro
-  and Alex Payne, while the same wheel's metadata says `BSD 3-Clause License`.
-  Treat that as an unresolved packaging inconsistency; preserve the wheel's
-  included license when redistributing it and seek upstream clarification
-  before stating a single definitive license in release metadata.
-- **CheckV-inspired ANI.** `src/viral_poc/ani_checkv_fast_benchmark.py`
-  implements a `makeblastdb`/`blastn` all-vs-all workflow described as
-  “CheckV-inspired.” No CheckV source or database was found in the repository.
-  The audit found no embedded CheckV script, but the repository's short Git
-  history cannot establish independent origin. Confirm the implementation's
-  provenance and cite [CheckV](https://bitbucket.org/berkeleylab/checkv/) before
-  release. CheckV 1.1.1 package metadata identifies `BSD-3-Clause-LBNL` for
-  the software; that software license does not establish rights to third-party
-  databases used with it.
-- **BLAST, Badread, NCBI Datasets, and Virus-Host DB.** Code can invoke these
-  external tools or download their data, but they are not pinned or distributed
-  here. Record versions and data terms in any reproducible release. Database
-  contents and downloaded sequences require their own provenance and rights
-  review.
-- **MinKNOW, Dorado, `minknow_api`, and
-  `ont-pybasecall-client-lib`.** These are separately installed Oxford Nanopore
-  components, not vendored source. Their product/package terms must be reviewed
-  before packaging them in a container, appliance, or downloadable bundle.
+  plugin. Its `LICENSE.MD` contains an MIT licence and copyright notice for
+  Rory Munro and Alex Payne, its Rust `Cargo.toml` declares
+  `MIT OR Apache-2.0`, and its Python `pyproject.toml` declares
+  `BSD 3-Clause License`. Treat these as conflicting upstream declarations.
+  The package is not bundled in this repository; preserve the licence files
+  supplied with the exact artifact if it is redistributed separately.
+- **`minknow-api` 6.10.1.** Installed as an external dependency, not vendored.
+  Its package metadata declares MPL-2.0, while its published description also
+  states that the API specifications are distributed under the Nanopore
+  Community terms. Preserve its supplied notices and review those terms before
+  redistributing the package in a container or environment archive.
+- **Dorado, MinKNOW, and `ont-pybasecall-client-lib` 7.13.6.** These are
+  separately installed Oxford Nanopore components and are not vendored here.
+  The client library is published with a proprietary licence classification.
+  Do not bundle these components in a container, appliance, or downloadable
+  environment without reviewing and complying with the applicable Oxford
+  Nanopore terms.
 - **Python runtime dependencies.** NumPy, pandas, PyYAML, Biopython,
-  scikit-learn, matplotlib, seaborn, PyTorch, PyTorch Lightning, attrs, cattrs,
-  rtoml, packaging, and `readfish_summarise` are external dependencies, not
+  matplotlib, seaborn, PyTorch, PyTorch Lightning, attrs, cattrs,
+  rtoml, and packaging are external dependencies, not
   copied into this source repository. A binary or container release needs a
   generated dependency bill of materials containing the actually resolved
   versions, licenses, notices, and source-offer obligations.
@@ -166,23 +127,20 @@ data-owner and institutional approvals and a de-identification review.
 
 | Component | Upstream project and URL | Version/tag/commit | Upstream license | Local paths | Relationship | Redistribution obligations | Unresolved questions |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| ViroCatch project material | This repository | Git history from `567bacc05cc1a497e383182a8e761a0541e66d5d` | GPL-3.0-only | `src/`, `analysis/`, `scripts/`, `configs/`, `docs/` except noted material | Project code | Include root GPLv3 text and source/build/install material | — |
-| Modified ReadFish | [LooseLab/readfish](https://github.com/LooseLab/readfish) | `v2024.3.0`; `2c63712af7cd7741ed280410e77e1741300f742a` | Conflict: root/wheel license GPLv3; metadata MIT | Five mapped files under `readfish_plugin/` | Copied and modified; installed over ReadFish | Conservative GPL-3.0-only treatment; notices, modification dates, source, install scripts, and full license | Authoritative license and copyright-holder statement needed |
+| ViroCatch project material | This repository | Public release 0.1.0 | GPL-3.0-only | `src/`, `scripts/`, `configs/`, `analysis/`, and `reproducibility/` except noted material | Project code | Include root GPLv3 text and source/build/install material | — |
+| Modified ReadFish | [LooseLab/readfish](https://github.com/LooseLab/readfish) | `v2024.3.0`; `2c63712af7cd7741ed280410e77e1741300f742a` | Conflict: root/wheel licence GPLv3; metadata MIT | Five mapped files under `readfish_plugin/` | Copied and modified; installed over ReadFish | Conservative GPL-3.0-only treatment; preserve notices, modification dates, source, install scripts, and the complete upstream licence | Upstream inconsistency remains recorded; this release does not rely on the MIT metadata |
 | ReadFish `read_until` | [nanoporetech/read_until_api](https://github.com/nanoporetech/read_until_api), distributed inside ReadFish | Bundled in ReadFish 2024.3.0 | MPL-2.0 | Not copied; present in installed ReadFish; license copy under `LICENSES/` | Dependency material in patched installation | Preserve notices/license; MPL source availability for redistributed executable form | Confirm exact upstream provenance used by ReadFish |
-| SimReadUntil | [ratschlab/sim_read_until](https://github.com/ratschlab/sim_read_until) | Historical version unknown; audit reference `785beee0b2e3c99d74a89e69241777747b28f79a` | Root MIT; nested directories carry GPLv3 text | `src/viral_poc/simreaduntil_*.py` imports it | Unpinned dependency, not vendored | If redistributed, preserve root and nested licenses/notices and supply applicable GPL source | Pin historical/release commit and clarify scope of nested GPL files |
-| ReadBouncer | [dacs-hpi/readbouncer](https://gitlab.com/dacs-hpi/readbouncer) | 1.2.2 used in the associated study; not present here | GPL-3.0 reported by project paper | None | External paper comparator; not a ViroCatch runtime dependency | None for this repository while no ReadBouncer material is distributed; GPL obligations apply if it is bundled later | Preserve the separate paper-benchmark provenance record |
 | minimap2/mappy | [lh3/minimap2](https://github.com/lh3/minimap2) | `v2.30`; `79c9cc186b95f50bd899f69b48eba995ced810c6` | MIT | Dependency declarations and calls throughout `src/`, `scripts/`, `readfish_plugin/` | Dependency/separate executable | Preserve MIT copyright and permission notice if redistributed | Record exact binary/build source in release artifacts |
-| mappy-rs | [Adoni5/mappy-rs](https://github.com/Adoni5/mappy-rs) | 0.0.7 | Wheel license MIT; wheel metadata BSD-3-Clause | `requirements-runtime.txt`, `readfish_plugin/_mappy.py` | Binary dependency | Preserve included notice; audit bundled native/minimap2 material | Resolve metadata/license mismatch with upstream |
-| CheckV-inspired ANI | [CheckV](https://bitbucket.org/berkeleylab/checkv/) | No CheckV package pinned; 1.1.1 metadata inspected | BSD-3-Clause-LBNL for CheckV 1.1.1; no CheckV code found locally | `src/viral_poc/ani_checkv_fast_benchmark.py` | Method inspiration; local implementation | Cite method; preserve third-party tool/database terms when used | Confirm code provenance and exact paper/version |
-| External ONT runtime | Oxford Nanopore MinKNOW/Dorado and Python clients | Versions documented in `docs/tested_environment.md`; install pins for clients | Separate vendor/package terms | Runtime requirements and documentation | External services/dependencies | Do not bundle until terms and notices are reviewed | Public redistribution permission and source availability vary by component |
-| Models, indexes, references, reads, databases | Multiple/unknown | Checksums only | Unknown/separate terms | Expected under `assets/`, `data/`, `.virocatch-assets/` | External payloads, currently absent | Keep out until permission, provenance, attribution, and governance are documented | All ownership, training-data, reference, and human-data rights |
+| mappy-rs | [Adoni5/mappy-rs](https://github.com/Adoni5/mappy-rs) | 0.0.7 | Conflict: `LICENSE.MD` MIT; Cargo metadata `MIT OR Apache-2.0`; Python metadata BSD-3-Clause | `pyproject.toml`, `readfish_plugin/_mappy.py` | Binary dependency, not bundled | Preserve the notices supplied with any redistributed artifact; audit bundled native/minimap2 material | Conflicting upstream declarations remain recorded |
+| External ONT runtime | Oxford Nanopore MinKNOW/Dorado and Python clients | Versions recorded in `reproducibility/wastewater_playback/inputs.example.yaml`; install pins for clients | `minknow-api` metadata MPL-2.0 plus Nanopore Community terms; basecall client proprietary; other product terms apply | Runtime requirements and documentation | External services/dependencies, not bundled | Do not bundle until exact terms and notices are reviewed | Public redistribution permission and source availability vary by component |
+| Models, indexes, references, reads, databases | Multiple/unknown | Checksums only | Unknown/separate terms | Expected under `assets/` and `.virocatch-assets/` | External payloads, currently absent | Keep out until permission, provenance, attribution, and governance are documented | All ownership, training-data, reference, and human-data rights |
 
 ## Source and object-code releases
 
-This repository contains the modified ReadFish patch source and scripts needed
-to install it into `readfish==2024.3.0`. It does not currently define or ship a
-wheel, executable, or container. Before distributing object code, a package,
-an environment archive, or a container image:
+This repository defines a Python source distribution and wheel and contains
+the modified Readfish patch source and scripts needed to install it into
+`readfish==2024.3.0`. Before distributing an environment archive, container,
+or other combined object-code release:
 
 1. archive the exact corresponding source for ViroCatch, modified ReadFish,
    and every covered bundled component;

@@ -1,32 +1,28 @@
-# Model and Index Assets
+# External deployment assets
 
-Large binary assets are intentionally external to ordinary Git history.
+The ViroCatch index, checkpoint, and target list are intentionally excluded
+from ordinary Git history. Before public release, replace the pending entries
+below with stable download links and document the asset bundle's licence and
+version.
 
-When the final ViroCatch minimap2 index and CNN checkpoint are ready, place them at:
+Place the released files at:
 
 ```text
 assets/
-├── indexes/
-│   └── sr_train_matched_k13_w5.mmi
-└── models/
-    └── dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt
+├── indexes/virocatch_index.mmi
+├── models/virocatch_model.ckpt
+└── targets/viral_targets.csv
 ```
 
-The default example TOML points to these repository-relative paths:
-
-```text
-assets/indexes/sr_train_matched_k13_w5.mmi
-assets/models/dna_tiny_cnn_ani_oe_checkv_fast_stress_longrf_evalprefix_fastnoise_batch512_width896_100k_seed42_best.ckpt
-```
-
-Verify the downloaded bytes:
+The four example Readfish TOMLs under `configs/` use these paths. After
+downloading the bundle, verify the published files from this directory:
 
 ```bash
-(cd assets && sha256sum -c checksums.sha256)
-python scripts/build_targets_from_index.py
+cd assets
+sha256sum -c checksums.sha256
 ```
 
-The checkpoint is larger than GitHub's normal per-file limit. Publish these
-files through a versioned release, object storage, or Git LFS, and document
-stable download URLs before declaring the repository independently
-reproducible. See `docs/reproducibility_data.md`.
+Current release location: **pending**.
+
+Do not commit checkpoints, indexes, target lists, raw signal, or sequencing
+outputs. The repository `.gitignore` excludes these file types.

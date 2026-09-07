@@ -1,7 +1,7 @@
 # Based on ReadFish v2024.3.0, upstream commit
 # 2c63712af7cd7741ed280410e77e1741300f742a,
 # src/readfish/plugins/_mappy.py. Modified for ViroCatch beginning 2026-06-29;
-# repository history records further modification through 2026-07-25.
+# repository history records further modification through 2026-09-03.
 # See ../LICENSE, LICENSE, and ../THIRD_PARTY_NOTICES.md.
 
 """Mapping interface for readfish, using Minimap2 mappy, or mappy-rs as dictated by the experiment TOML
@@ -167,7 +167,7 @@ class _Aligner(AlignerABC):
             self.aligner = mappy.Aligner(**self.aligner_params)
             
         else:
-            raise ValueError("Nu uh")
+            raise ValueError(f"Unsupported Readfish aligner implementation: {self.mappy_impl!r}")
     def validate_virocatch(self) -> None:
         checkpoint_extensions = [".pt", ".pth", ".ckpt"]
         checkpoint = str(self.virocatch_checkpoint)

@@ -12,7 +12,6 @@ dependencies:
   - pandas
   - pyyaml
   - biopython
-  - scikit-learn
   - matplotlib
   - seaborn
   - pytorch
