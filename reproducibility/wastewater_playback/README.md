@@ -60,7 +60,7 @@ Confirm the analysis dependencies and the installed `mappy` interface to
 minimap2:
 
 ```bash
-python -c "import importlib.metadata as md, mappy; print(f'mappy/minimap2 interface: {md.version(\"mappy\")}')"
+python -c "import importlib.metadata as md, mappy; print('mappy/minimap2 interface:', md.version('mappy'))"
 python -c "import numpy, pandas, matplotlib, seaborn; print('Python analysis packages: OK')"
 python analysis/analyze_minimap_playback.py --help >/dev/null
 python analysis/analyze_virocatch_playback.py --help >/dev/null
