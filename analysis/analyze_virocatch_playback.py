@@ -740,8 +740,8 @@ def write_manifest(
         "adaptive_label": args.adaptive_label,
         "classified_modes": sorted(VIROCATCH_CLASSIFIED_MODES),
         "channel_counts_basis": (
-            "unique channels observed in the readfish TSV; a configured channel "
-            "with no readfish record is absent"
+            "generated channels.toml when available, with observed readfish TSV "
+            "conditions checked for agreement; otherwise unique TSV channels"
         ),
         "channel_counts": {str(condition): int(count) for condition, count in pd.Series(channel_conditions).value_counts().items()},
     }
