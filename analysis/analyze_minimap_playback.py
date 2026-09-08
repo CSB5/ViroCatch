@@ -29,6 +29,11 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Iterator, Sequence
 
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    import tomli as tomllib
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -87,6 +92,7 @@ Examples:
     parser.add_argument("--readfish-tsv", type=Path, help="Explicit readfish TSV; otherwise auto-detected in --readfish-dir.")
     parser.add_argument("--readfish-log", type=Path, help="Explicit readfish log; otherwise auto-detected when available.")
     parser.add_argument("--mapped-chunks-paf", type=Path, help="Optional online minimap PAF retained in audit output; otherwise auto-detected when available.")
+    parser.add_argument("--channels-toml", type=Path, help="Explicit Readfish channel map; otherwise auto-detected in --playback-dir when available.")
     parser.add_argument("--truth-cache", type=Path, help="Existing or destination merged post-hoc truth CSV. A compatible legacy cache in OUTPUT_DIR/tables is reused automatically.")
 
     parser.add_argument("--target-species", help="Exact reference/species label for use with --barcodes.")
@@ -177,6 +183,9 @@ def resolve_inputs(
         mapped_chunks_paf = args.mapped_chunks_paf.resolve() if args.mapped_chunks_paf else find_one(
             readfish_dir, ["mapped_chunks*.paf"], "online minimap PAF", required=False
         )
+    channels_toml = args.channels_toml.resolve() if args.channels_toml else find_one(
+        playback_dir, ["channels.toml"], "Readfish channel map", required=False
+    )
     paths = {
         "playback_dir": sequencing_summary.parent,
         "readfish_dir": readfish_tsv.parent,
@@ -184,6 +193,7 @@ def resolve_inputs(
         "readfish_tsv": readfish_tsv,
         "readfish_log": readfish_log,
         "mapped_chunks_paf": mapped_chunks_paf,
+        "channels_toml": channels_toml,
         "truth_reference": args.truth_reference.resolve(),
         "output_dir": args.output_dir.resolve(),
     }
@@ -367,17 +377,57 @@ def collapse_readfish_per_read(readfish: pd.DataFrame, adaptive_condition: str, 
     return per_read
 
 
-def fixed_channel_conditions(readfish: pd.DataFrame, adaptive_condition: str, adaptive_label: str) -> dict[int, str]:
+def fixed_channel_conditions(
+    readfish: pd.DataFrame,
+    adaptive_condition: str,
+    adaptive_label: str,
+    channels_toml: Path | None = None,
+) -> dict[int, str]:
+    """Return fixed conditions, preferring the complete generated channel map.
+
+    The per-read TSV may omit a configured channel when no read from that
+    channel reaches Readfish. The generated ``channels.toml`` remains the
+    authoritative record for all channels; observed TSV values are retained as
+    a consistency check.
+    """
     observed: dict[int, set[str]] = defaultdict(set)
     for channel, condition in readfish[["channel", "condition"]].dropna().itertuples(index=False):
         observed[int(channel)].add(str(condition))
     conflicts = {channel: values for channel, values in observed.items() if len(values) != 1}
     if conflicts:
         raise ValueError(f"Channels have conflicting readfish conditions: {conflicts}")
-    mapping: dict[int, str] = {}
+    observed_mapping: dict[int, str] = {}
     for channel, values in observed.items():
         condition = next(iter(values))
-        mapping[channel] = "control" if condition == "control" else (adaptive_label if condition == adaptive_condition else condition)
+        observed_mapping[channel] = "control" if condition == "control" else (adaptive_label if condition == adaptive_condition else condition)
+
+    mapping = observed_mapping.copy()
+    if channels_toml is not None:
+        parsed = tomllib.loads(channels_toml.read_text(encoding="utf-8"))
+        configured: dict[int, str] = {}
+        for entry in parsed.get("conditions", {}).values():
+            condition = str(entry.get("name", ""))
+            label = "control" if condition == "control" else (
+                adaptive_label if condition == adaptive_condition else condition
+            )
+            for raw_channel in entry.get("channels", []):
+                channel = int(raw_channel)
+                if channel in configured and configured[channel] != label:
+                    raise ValueError(
+                        f"Channel {channel} has conflicting conditions in {channels_toml}"
+                    )
+                configured[channel] = label
+        disagreements = {
+            channel: (configured[channel], observed_label)
+            for channel, observed_label in observed_mapping.items()
+            if channel in configured and configured[channel] != observed_label
+        }
+        if disagreements:
+            raise ValueError(
+                f"Readfish TSV conditions disagree with {channels_toml}: {disagreements}"
+            )
+        if configured:
+            mapping = configured
     if "control" not in mapping.values() or adaptive_label not in mapping.values():
         raise ValueError(f"Could not identify both control and {adaptive_condition!r} channel groups")
     return mapping
@@ -1168,8 +1218,8 @@ def write_manifest(
         "adaptive_condition": args.adaptive_condition,
         "adaptive_label": args.adaptive_label,
         "channel_counts_basis": (
-            "unique channels observed in the readfish TSV; a configured channel "
-            "with no readfish record is absent"
+            "generated channels.toml when available, with observed readfish TSV "
+            "conditions checked for agreement; otherwise unique TSV channels"
         ),
         "channel_counts": {str(condition): int(count) for condition, count in pd.Series(channel_conditions).value_counts().items()},
     }
@@ -1197,7 +1247,12 @@ def main() -> None:
     else:
         readfish_per_read["classifier_hit_contigs"] = np.nan
     readfish_per_read.to_csv(table_root / "minimap_only_readfish_per_read.csv", index=False)
-    channel_conditions = fixed_channel_conditions(readfish, args.adaptive_condition, args.adaptive_label)
+    channel_conditions = fixed_channel_conditions(
+        readfish,
+        args.adaptive_condition,
+        args.adaptive_label,
+        Path(paths["channels_toml"]) if paths["channels_toml"] is not None else None,
+    )
     full_merged, cache = load_or_build_merged(args, paths, seq_summary, readfish_per_read, channel_conditions)
     reference_lengths, species_by_contig = parse_fasta_lengths(Path(paths["truth_reference"]))
 

@@ -79,6 +79,33 @@ class PlaybackArgumentTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "time-bin-seconds"):
             playback.validate_analysis_args(args)
 
+    def test_generated_channel_map_covers_channels_absent_from_readfish(self) -> None:
+        readfish = playback.pd.DataFrame(
+            {"channel": [1, 2], "condition": ["virocatch", "control"]}
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            channel_map = Path(tmp) / "channels.toml"
+            channel_map.write_text(
+                """
+[conditions.0]
+name = "virocatch"
+channels = [1, 3]
+
+[conditions.1]
+name = "control"
+channels = [2, 4]
+""".lstrip(),
+                encoding="utf-8",
+            )
+            result = playback.fixed_channel_conditions(
+                readfish, "virocatch", "minimap_only", channel_map
+            )
+
+        self.assertEqual(
+            result,
+            {1: "minimap_only", 2: "control", 3: "minimap_only", 4: "control"},
+        )
+
 
 class CommandLineFailureTests(unittest.TestCase):
     def test_expected_user_error_is_concise(self) -> None:

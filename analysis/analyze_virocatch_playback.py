@@ -764,7 +764,12 @@ def main() -> None:
     readfish = pd.read_csv(paths["readfish_tsv"], sep="\t", low_memory=False)
     readfish_per_read = collapse_readfish_per_read(readfish, args.adaptive_condition, args.adaptive_label)
     readfish_per_read.to_csv(table_root / "virocatch_readfish_per_read.csv", index=False)
-    channel_conditions = common.fixed_channel_conditions(readfish, args.adaptive_condition, args.adaptive_label)
+    channel_conditions = common.fixed_channel_conditions(
+        readfish,
+        args.adaptive_condition,
+        args.adaptive_label,
+        Path(paths["channels_toml"]) if paths["channels_toml"] is not None else None,
+    )
     if args.truth_cache is None:
         args.truth_cache = table_root / "virocatch_merged_posthoc_truth.csv"
     full_merged, cache = load_or_build_merged(

@@ -14,6 +14,7 @@ dependencies:
   - biopython
   - matplotlib
   - seaborn
+  - tomli
   - pytorch
   - pytorch-cuda=12.1
   - pytorch-lightning
