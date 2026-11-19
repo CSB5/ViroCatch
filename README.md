@@ -119,6 +119,9 @@ with ViroCatch for wastewater samples spiked with Enterovirus or Rhinovirus.
 It covers the four MinKNOW playback conditions, two-hour absolute enrichment
 factor (AEF) analysis, and generation of the final comparison plot:
 
+Users generate four fresh playback runs from the source FAST5. Historical
+FASTQ, sequencing summaries and Readfish outputs are not distributed.
+
 **[Wastewater MinKNOW playback and AEF reproduction](reproducibility/wastewater_playback/README.md)**
 
 The source FAST5 and associated experiment bundle are being prepared for

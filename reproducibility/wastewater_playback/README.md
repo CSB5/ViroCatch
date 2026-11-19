@@ -13,11 +13,11 @@ with an approved URL, licence, version, and checksums, this public workflow
 cannot be executed end to end. Large signal, FASTQ, Readfish, and generated
 analysis files remain outside Git.
 
-Using the archived outputs from the manuscript runs reproduces the published
-numeric result. A fresh real-time playback is an independent experimental
-reproduction and may not be byte-for-byte identical because scheduling,
-basecalling, GPU, and software-version differences can affect individual
-decisions.
+Historical FASTQ, sequencing summaries and Readfish outputs are not distributed.
+Users generate four fresh playback runs from the released FAST5 and analyse
+those new outputs. This reproduces the experimental workflow, not necessarily
+the exact published numbers: scheduling, basecalling, GPU and software-version
+differences can affect individual decisions.
 
 ## Experimental design
 
@@ -94,8 +94,7 @@ Arrange the extracted bundle as follows:
 │   └── targets_out/
 ├── metadata/
 │   └── sample_selection.csv
-├── references/combined_references.fasta
-└── archived_runs/                 # Released outputs used for exact values
+└── references/combined_references.fasta
 ```
 
 The focused `sample_selection.csv` is kept with the external bundle and contains
@@ -112,6 +111,10 @@ order, so list levels as `0.01`, `0.05`, then `0.1` within each virus group.
 The target text is checked against both comparison summaries before plotting.
 Keep the populated mapping in the external bundle rather than Git.
 
+The source FAST5 contains the full approved experiment, including barcodes
+outside the final six-sample figure. The sample mapping selects the plotted
+samples; it does not filter the raw signal or limit the full analysis groups.
+
 The original sample spreadsheet is not distributed or required. Playback, AEF
 calculation, method comparison, and the final plot use the released files above.
 The public plotting command leaves `sample_name` and `spike_in_copies` blank in
@@ -124,9 +127,9 @@ tables in the public bundle.
 
 ## 3. Run the four MinKNOW playbacks
 
-The archived outputs reproduce the reported numeric values. A new real-time
-playback is an independent experimental reproduction and may vary because of
-scheduling, basecalling, GPU, and software-version differences.
+Run all four conditions below before starting analysis. Original run outputs
+are not supplied; each analysis consumes the outputs from its own fresh playback.
+A new real-time run may differ numerically from the manuscript.
 
 On the MinKNOW workstation, confirm that Dorado is available and validate all
 four released configurations before starting a playback:
@@ -153,6 +156,11 @@ released `source.fast5` on simulated position `MS00000`. Use the basecalling
 model recorded in `inputs.example.yaml`, wait until MinKNOW reports
 `Sequencing`, and then run the matching command. Do not run conditions
 simultaneously or combine failed and successful outputs.
+
+In MinKNOW, set the output directory for each condition to
+`$REPO_ROOT/runs/<condition>/playback_outputs` (substitute its condition label).
+Enable sequencing-summary and FASTQ output. The commands below create only
+the matching `readfish_outputs/`; they do not set MinKNOW's output directory.
 
 ```bash
 # minimap2, targets included
@@ -189,17 +197,18 @@ For each successful condition, retain the MinKNOW sequencing summary,
 `fastq_pass/`, `fastq_fail/`, Readfish TSV and log, mapper PAF, environment
 record, repository commit, and the exact configuration and asset checksums.
 
-## 4. Select archived or newly generated outputs
+## 4. Select the newly generated outputs
 
-Use `archived_runs` to reproduce the reported values, or point `RUNS_DIR` at
-the equivalent directory containing newly generated runs. Each playback
-directory must contain exactly one sequencing summary. Each Readfish directory
-must contain exactly one TSV and may also contain its log and mapper PAF.
+Use the four fresh runs created in section 3 under `$REPO_ROOT/runs`.
+Each condition has its own `playback_outputs/` and `readfish_outputs/`
+directories. Each playback directory must contain exactly one sequencing summary.
+Each Readfish directory must contain exactly one TSV and may also contain its
+log and mapper PAF. Keep smoke-test and full-run outputs separate.
 Generated analysis outputs are written under the ignored `runs/` directory.
 
 ```bash
 DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
-RUNS_DIR="$DATA_ROOT/archived_runs"
+RUNS_DIR="$REPO_ROOT/runs"
 OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
 TRUTH_REFERENCE="$DATA_ROOT/references/combined_references.fasta"
 SAMPLE_SPEC_CSV="$DATA_ROOT/metadata/sample_selection.csv"
