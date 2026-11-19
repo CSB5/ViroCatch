@@ -36,6 +36,23 @@ Keep the release-controlled run identifiers, sample codes, barcode-to-target
 mapping, and spike-in composition in the authorized external data bundle. The
 Git repository uses neutral condition labels and an external sample-spec CSV.
 
+The historical targets-in/out bundles are not the final all-human-virus
+deployment. Their paired indexes, checkpoints and thresholds must not be
+interchanged. Only the wastewater bundle is needed for this guide.
+
+## Hardware and validation status
+
+The experiment used 16 vCPUs on an Intel Xeon Platinum 8259CL, 64 GB RAM and
+an NVIDIA Tesla T4 with 16 GB VRAM. See the main
+[hardware requirements](../../README.md#hardware-requirements) for the host
+baseline, GPU/software compatibility caveats and storage planning.
+Four full playbacks require at least eight hours of sequencing time, plus
+setup, smoke tests and post-hoc analysis.
+
+The commands and layouts below are reviewed against the prepared bundle and
+analysis interfaces. Clean installation and four fresh end-to-end playbacks
+of the release remain acceptance tests, not completed validation claims.
+
 ## 1. Clone and install ViroCatch
 
 Clone the repository and enter its root directory:
@@ -44,9 +61,11 @@ Clone the repository and enter its root directory:
 git clone https://github.com/CSB5/ViroCatch.git
 cd ViroCatch
 REPO_ROOT="$PWD"
+set -euo pipefail
 ```
 
-Create and activate the tested Conda environment:
+Install Conda/Miniforge and a compatible NVIDIA driver first. Create and
+activate the provided environment (a specification, not an exact lockfile):
 
 ```bash
 conda env create -f environment.yml
@@ -54,6 +73,7 @@ conda activate virocatch
 export PYTHONNOUSERSITE=1
 python -m pip install -e ".[readfish,analysis]"
 bash scripts/install_readfish_virocatch_patch.sh
+python -c "from readfish.plugins.virocatch import Aligner; print('ViroCatch plugin: OK')"
 ```
 
 Confirm the analysis dependencies and the installed `mappy` interface to
@@ -70,6 +90,13 @@ python analysis/plot_final_aef_wastewater_spikeins.py --help >/dev/null
 
 For a strict reproduction, use the versions in `inputs.example.yaml` and
 record any hardware or software differences.
+Follow the main [installation prerequisites](../../README.md#install),
+including its CUDA execution check. MinKNOW, Dorado server and the fast
+basecalling model are installed separately through ONT, not by this pip command.
+The historical versions are MinKNOW core 6.10.12 and Dorado server/client
+7.13.6; the API package version is a separate value and is pinned in
+`pyproject.toml`. Post-hoc truth mapping uses the installed `mappy=2.30`
+Python binding; it does not invoke a separate `minimap2` command-line binary.
 
 ## 2. Obtain and arrange the input data
 
@@ -79,10 +106,23 @@ release. The project must add the stable download
 URL, version, licence, and archive checksum to `inputs.example.yaml` before
 claiming that this workflow is publicly executable end to end.
 
+The planned downloads are an assets archive
+(`virocatch-wastewater-playback-assets-v1.0.0.tar.gz`) and a separate
+`source.fast5`; names are provisional until release. The assets archive
+contains this data folder's contents, not a main-deployment `assets/` folder.
+After publication, verify both downloads against the published download
+checksums, extract the assets under the directory below, and place the signal
+file at `playback/source.fast5`. Do not put the wastewater files in the main
+deployment's `assets/` directory.
+
 Arrange the extracted bundle as follows:
 
 ```text
 .virocatch-assets/wastewater-playback-v1/
+├── README.md
+├── LICENSES_AND_ATTRIBUTION.md
+├── release_manifest.yaml
+├── checksums.sha256
 ├── playback/source.fast5
 ├── configs/
 │   ├── minimap_targets_in.toml
@@ -91,11 +131,35 @@ Arrange the extracted bundle as follows:
 │   └── virocatch_targets_out.toml
 ├── runtime/
 │   ├── targets_in/
-│   └── targets_out/
+│   │   ├── virocatch_index.mmi
+│   │   ├── virocatch_model.ckpt
+│   │   ├── virocatch_model_runtime.yaml
+│   │   └── viral_targets.csv
+│   └── targets_out/              # Same four filenames, different paired assets
 ├── metadata/
 │   └── sample_selection.csv
 └── references/combined_references.fasta
 ```
+
+From checkout root, verify the complete installed dataset, including FAST5:
+
+```bash
+DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
+(cd "$DATA_ROOT" && sha256sum -c checksums.sha256)
+git rev-parse HEAD
+python - "$DATA_ROOT/release_manifest.yaml" <<'PY'
+import sys
+import yaml
+with open(sys.argv[1], encoding="utf-8") as handle:
+    manifest = yaml.safe_load(handle)
+print("Required source commit:", manifest["software"]["commit"])
+print("Bundle status:", manifest["status"])
+PY
+```
+
+If the source commit differs, switch to the manifest's published commit in a
+clean checkout before continuing, then reinstall the editable package and
+Readfish patch. Do not proceed with failing checksums or incomplete templates.
 
 The focused `sample_selection.csv` is kept with the external bundle and contains
 only the mapping needed to select the wastewater samples and label the figure:
@@ -131,6 +195,15 @@ Run all four conditions below before starting analysis. Original run outputs
 are not supplied; each analysis consumes the outputs from its own fresh playback.
 A new real-time run may differ numerically from the manuscript.
 
+Install and start ONT's MinKNOW/Dorado services and enable a simulated MinION
+position. On the historical Linux installation, ONT provides
+`/opt/ont/minknow/bin/add_simulated_minion.sh`; use the supported simulator
+setup for your installed MinKNOW version if no simulated position exists.
+Confirm its device identifier in MinKNOW (the commands below use `MS00000`).
+No physical flow cell is required for this playback. Ensure the MinKNOW
+service can read the FAST5 and traverse its parent directories. If it needs a
+separate copy in its data directory, budget another 36.29 GB.
+
 On the MinKNOW workstation, confirm that Dorado is available and validate all
 four released configurations before starting a playback:
 
@@ -150,6 +223,40 @@ done
 
 Confirm from the approved manifest—not from filenames alone—that each TOML
 selects the intended method and targets-in or targets-out assets.
+The TOMLs use the MinKNOW-managed IPC socket. If your socket differs, update
+all four caller addresses consistently and set `DORADO_SOCKET_PATH` for the
+preflight helper. Changing that environment variable alone does not change a
+TOML. Resolve group membership/permissions using the helper's diagnostics;
+do not grant unrestricted access to the socket.
+
+In the MinKNOW UI, select the simulated position, then Start Sequencing.
+Set the flow cell and kit, choose the bulk FAST5 in the advanced sequencing
+playback/simulation settings, and set the run limit and outputs. Match these
+historical settings for every condition (also recorded in the bundle manifest):
+
+| Setting | Value |
+| --- | --- |
+| Flow cell / sequencing kit | `FLO-MIN114` / `SQK-RPB114-24` |
+| Run duration / playback mode | 2 hours / `LOOP` |
+| Channels / sample rate / read break | 512 / 5000 Hz / 0.8 seconds |
+| Basecalling | Enabled; `dna_r10.4.1_e8.2_400bps_fast@v5.2.0` |
+| Barcoding kit / split FASTQ by barcode | `SQK-RPB114-24` / enabled |
+| Trim barcodes / require both ends | Disabled / disabled |
+| Minimum Q score / FASTQ batch duration | 8 / 3600 seconds |
+| Sequencing summary / FASTQ pass and fail | Enabled / enabled, gzip compressed |
+| POD5 / BAM / new bulk-signal output | Disabled / disabled / disabled |
+| Mux scan period / pore reserve / poly(A) estimation | 1.5 hours / disabled / disabled |
+
+MinKNOW UI labels vary by version; verify the saved run report/configuration
+against these settings. Do not silently substitute a different caller model,
+barcoding setup or built-in adaptive-sampling policy for the released Readfish
+configurations. The paired TOMLs define 256 adaptive and 256 control channels.
+
+First perform a five-minute smoke test for each condition. Give these separate
+names/output roots such as `runs/smoke_minimap_targets_in/`; never reuse the
+full-run directories below. Confirm the summary, barcode-split pass/fail FASTQs,
+Readfish TSV, mapper PAF and `channels.toml` are written and the hybrid log
+reports CUDA inference. Then start new full-length runs.
 
 Before each condition, start a fresh two-hour MinKNOW playback from the same
 released `source.fast5` on simulated position `MS00000`. Use the basecalling
@@ -161,6 +268,7 @@ In MinKNOW, set the output directory for each condition to
 `$REPO_ROOT/runs/<condition>/playback_outputs` (substitute its condition label).
 Enable sequencing-summary and FASTQ output. The commands below create only
 the matching `readfish_outputs/`; they do not set MinKNOW's output directory.
+Use the resolved absolute path in the UI; it does not expand shell variables.
 
 ```bash
 # minimap2, targets included
@@ -188,14 +296,22 @@ TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_ou
 bash scripts/run_readfish_playback.sh virocatch
 ```
 
-Before committing to four full runs, perform a five-minute smoke test for each
-condition and confirm that MinKNOW writes a sequencing summary and FASTQ files
-and that Readfish writes a TSV. Do not use smoke-test outputs for the reported
-two-hour comparison.
+Run these commands from checkout root, one per fresh MinKNOW run. Do not start
+the next condition until the previous protocol and Readfish have stopped.
+The helper connects to an already-running protocol; it does not start MinKNOW
+or stop sequencing after two hours. Set that duration in MinKNOW itself.
 
 For each successful condition, retain the MinKNOW sequencing summary,
 `fastq_pass/`, `fastq_fail/`, Readfish TSV and log, mapper PAF, environment
 record, repository commit, and the exact configuration and asset checksums.
+Keep the `channels.toml` that Readfish writes into the MinKNOW run directory:
+it records all adaptive/control channels, including channels absent from the
+decision TSV. Record each run's actual sequencing and Readfish start/stop times.
+Capture the active environment once per software/hardware configuration:
+
+```bash
+bash scripts/capture_environment.sh "$REPO_ROOT/runs/environment_capture"
+```
 
 ## 4. Select the newly generated outputs
 
@@ -213,9 +329,21 @@ OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
 TRUTH_REFERENCE="$DATA_ROOT/references/combined_references.fasta"
 SAMPLE_SPEC_CSV="$DATA_ROOT/metadata/sample_selection.csv"
 
-# Populate these from the authorized external experiment manifest.
-ANALYSIS_GROUP_1="<truth-target>=<comma-separated-barcodes>"
-ANALYSIS_GROUP_2="<truth-target>=<comma-separated-barcodes>"
+# Read the complete historical groups; do not infer them from the six-row plot map.
+ANALYSIS_GROUPS_TEXT="$(python - "$DATA_ROOT/release_manifest.yaml" <<'PY'
+import sys
+import yaml
+with open(sys.argv[1], encoding="utf-8") as handle:
+    groups = yaml.safe_load(handle)["analysis_groups"]
+assert len(groups) == 2, "Expected two released analysis groups"
+for group in groups:
+    assert group["target_species"] and group["barcodes"]
+    print(group["target_species"] + "=" + ",".join(group["barcodes"]))
+PY
+)"
+mapfile -t ANALYSIS_GROUPS <<< "$ANALYSIS_GROUPS_TEXT"
+ANALYSIS_GROUP_1="${ANALYSIS_GROUPS[0]}"
+ANALYSIS_GROUP_2="${ANALYSIS_GROUPS[1]}"
 ```
 
 Check the required inputs before starting:
@@ -271,6 +399,7 @@ python analysis/analyze_minimap_playback.py \
   --adaptive-label minimap_only \
   --mapq-min 20 \
   --time-bin-seconds 60 \
+  --control-target-pseudocount 1.0 \
   --rebuild-truth-cache
 ```
 
@@ -288,6 +417,7 @@ python analysis/analyze_virocatch_playback.py \
   --adaptive-label virocatch \
   --mapq-min 20 \
   --time-bin-seconds 60 \
+  --control-target-pseudocount 1.0 \
   --rebuild-truth-cache
 ```
 
@@ -305,6 +435,7 @@ python analysis/analyze_minimap_playback.py \
   --adaptive-label minimap_only \
   --mapq-min 20 \
   --time-bin-seconds 60 \
+  --control-target-pseudocount 1.0 \
   --rebuild-truth-cache
 ```
 
@@ -322,6 +453,7 @@ python analysis/analyze_virocatch_playback.py \
   --adaptive-label virocatch \
   --mapq-min 20 \
   --time-bin-seconds 60 \
+  --control-target-pseudocount 1.0 \
   --rebuild-truth-cache
 ```
 

@@ -5,6 +5,12 @@ changes are recorded here before a release is tagged.
 
 ## Unreleased
 
+- Documented experiment-tested hardware, ONT host guidance and GPU/CUDA caveats.
+- Aligned installation and fresh wastewater reproduction instructions with the
+  separate deployment bundle and two-part playback downloads, including
+  manifest-derived analysis groups and historical MinKNOW output settings.
+- Made final wastewater plotting independent of the original sample spreadsheet
+  and added two-decimal AEF labels above compact-panel bars.
 - Added modern package metadata while preserving the existing `viral_poc`
   import package and experiment-tested Readfish patch.
 - Consolidated the public documentation around installation, deployment, and

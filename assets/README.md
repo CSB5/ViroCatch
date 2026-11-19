@@ -11,7 +11,12 @@ Each deployment release must be distributed and versioned as one matched set:
 assets/
 ├── checksums.sha256
 ├── release_manifest.yaml
+├── README.md
+├── LICENSES_AND_ATTRIBUTION.md
 ├── indexes/virocatch_index.mmi
+├── metadata/
+│   ├── included_genomes.csv
+│   └── cnn_thresholds.csv
 ├── models/
 │   ├── virocatch_model.ckpt
 │   └── virocatch_model_runtime.yaml
@@ -24,15 +29,29 @@ configs/
 The completed Readfish TOMLs must contain thresholds calibrated for the exact
 checkpoint in the same release. The release manifest must identify the release
 and all paired files. After downloading the bundle, verify everything from the
-`assets` directory:
+checkout root without changing the current shell's directory:
 
 ```bash
-cd assets
-sha256sum -c checksums.sha256
+(cd assets && sha256sum -c checksums.sha256)
 ```
 
 The committed `checksums.sha256.template` and `release_manifest.yaml.template`
 show the required release metadata but contain no usable hashes or release ID.
+
+The proposed deployment download is `virocatch-deployment-v1.0.0.tar.gz`;
+its contents install directly as `assets/` and `configs/` at checkout root.
+The reference catalog identifies all 936 deployment references; the threshold
+CSV records calibration provenance. Follow the completed runtime YAML and
+TOMLs rather than recomputing thresholds from that CSV. Before installation,
+verify the actual archive's SHA-256 against the published download manifest,
+then verify the installed per-file manifest above. Archive names/versions
+remain provisional until release.
+
+The separate wastewater bundle belongs under
+`.virocatch-assets/wastewater-playback-v1/` and contains different historical
+models, indexes and thresholds. It neither requires nor replaces these main
+deployment assets. See the
+[wastewater guide](../reproducibility/wastewater_playback/README.md).
 
 Current release location: **pending**.
 

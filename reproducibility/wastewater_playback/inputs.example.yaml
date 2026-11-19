@@ -5,13 +5,28 @@ dataset:
   doi: PENDING
   version: PENDING
   license: PENDING
-  archive_sha256: PENDING
+  # Separate downloads; do not confuse download checksums with the installed
+  # per-file checksums.sha256 inside the assets archive.
+  assets_archive:
+    filename: virocatch-wastewater-playback-assets-v1.0.0.tar.gz
+    url: PENDING_PUBLIC_RELEASE
+    sha256: PENDING
+  source_fast5:
+    filename: source.fast5
+    url: PENDING_PUBLIC_RELEASE
+    sha256: PENDING
+  installation_root: .virocatch-assets/wastewater-playback-v1
+  historical_outputs_included: false
 
 software:
   minknow_core: "6.10.12"
   dorado_server: "7.13.6"
   dorado_model: "dna_r10.4.1_e8.2_400bps_fast@v5.2.0"
   readfish: "2024.3.0"
+  minknow_api: "6.10.1"
+  ont_pybasecall_client_lib: "7.13.6"
+  mappy: "2.30"
+  mappy_rs: "0.0.7"
 
 inputs:
   source_fast5: .virocatch-assets/wastewater-playback-v1/playback/source.fast5
@@ -21,6 +36,8 @@ inputs:
   virocatch_targets_out_toml: .virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_out.toml
   truth_reference: .virocatch-assets/wastewater-playback-v1/references/combined_references.fasta
   sample_selection: .virocatch-assets/wastewater-playback-v1/metadata/sample_selection.csv
+  release_manifest: .virocatch-assets/wastewater-playback-v1/release_manifest.yaml
+  checksums: .virocatch-assets/wastewater-playback-v1/checksums.sha256
 
 checksums:
   source_fast5_sha256: PENDING

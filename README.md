@@ -11,12 +11,45 @@ decision rule.
 The accompanying manuscript is in preparation. A permanent manuscript link
 will be added after publication.
 
+## Hardware requirements
+
+The ViroCatch wastewater playback experiment was performed on an Intel Xeon
+Platinum 8259CL system with 16 vCPUs, 64 GB RAM and an NVIDIA Tesla T4 GPU
+with 16 GB VRAM. This is the experiment-tested configuration, not a measured
+minimum for ViroCatch.
+
+For real-time deployment, we expect to need a host meeting or exceeding
+[Oxford Nanopore Technologies' MinION Mk1D minimum host specifications](https://nanoporetech.com/document/requirements/minion-mk1d-device-and-it-specifications):
+at least six CPU cores (Intel i5 / AMD Threadripper or better), 16 GB RAM,
+an NVIDIA RTX 5060 Laptop GPU or better, and a 1 TB SSD. These are ONT's
+current host-selection guidelines, not a ViroCatch performance guarantee.
+ONT warns that its minimum may not sustain simultaneous adaptive sampling
+and high-accuracy basecalling. Validate real-time throughput on your actual
+hardware; the manuscript experiment used the fast basecalling model.
+
+This deployment workflow targets Linux with an NVIDIA CUDA GPU. Allow space
+for the 36.29 GB wastewater FAST5, extracted assets, four runs and post-hoc
+analysis caches; the input size alone is not a sufficient free-space budget.
+Check both MinKNOW/Dorado and PyTorch support for your GPU. In particular,
+the provided CUDA 12.1 Conda environment is not suitable unchanged for newer
+Blackwell/RTX 50-series GPUs; use a GPU-compatible PyTorch/CUDA build and
+driver following the [PyTorch installation guidance](https://pytorch.org/get-started/locally/),
+and record and validate that software change. See also
+[PyTorch's Blackwell support announcement](https://pytorch.org/blog/pytorch-2-7/).
+
 ## Install
 
 The Python package is tested on Python 3.10–3.12. MinKNOW deployment is
 supported on Linux, and the experiment-tested environment uses Python 3.10,
 Readfish 2024.3.0, and a MinKNOW-managed Dorado basecall server. A CUDA-capable
-GPU is recommended.
+GPU is expected for real-time use with the released configurations. CPU-only
+checks do not establish real-time performance.
+
+Install Conda/Miniforge and the supported NVIDIA driver first. Separately
+install MinKNOW, its managed Dorado server and the required basecalling model
+using ONT's distribution; pip does not install them. The historical playback
+used MinKNOW core 6.10.12 and Dorado server/client 7.13.6. Newer ONT versions
+require a compatible client and renewed playback validation.
 
 ```bash
 git clone https://github.com/CSB5/ViroCatch.git
@@ -34,6 +67,26 @@ configuration files, and run helpers are not installed by the Python wheel.
 `environment.yml` installs `mappy=2.30` from Bioconda because its PyPI source
 distribution may fail in pip's isolated build environment. MinKNOW and Dorado
 are installed separately by Oxford Nanopore Technologies.
+The environment file is a starting specification, not an exact dependency
+lockfile. Confirm the active executables and GPU before real-time testing:
+
+```bash
+command -v python
+command -v readfish
+python -c "import importlib.metadata as m; print('Readfish:', m.version('readfish'))"
+python -c "from readfish.plugins.virocatch import Aligner; print('ViroCatch plugin: OK')"
+python - <<'PY'
+import torch
+assert torch.cuda.is_available(), "CUDA is unavailable; check the driver/PyTorch build"
+x = torch.ones((16, 16), device="cuda")
+_ = x @ x
+torch.cuda.synchronize()
+print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))
+PY
+```
+
+The GPU check intentionally fails on a CPU-only machine. Use that machine only
+for static checks or post-hoc analysis, not as evidence of playback readiness.
 
 ## Add the matched deployment release
 
@@ -52,7 +105,12 @@ The release archive will install files at:
 assets/
 ├── checksums.sha256
 ├── release_manifest.yaml
+├── README.md
+├── LICENSES_AND_ATTRIBUTION.md
 ├── indexes/virocatch_index.mmi
+├── metadata/
+│   ├── included_genomes.csv
+│   └── cnn_thresholds.csv
 ├── models/
 │   ├── virocatch_model.ckpt
 │   └── virocatch_model_runtime.yaml
@@ -65,8 +123,12 @@ configs/
 The repository contains clearly labelled templates, not runnable ViroCatch
 deployment TOMLs. Never carry threshold values from one checkpoint to another.
 After installing the published release, verify the complete matched set with
-`cd assets && sha256sum -c checksums.sha256`. See
+`(cd assets && sha256sum -c checksums.sha256)`. See
 [`assets/README.md`](assets/README.md) for the current release status.
+Extract the deployment archive at checkout root so `assets/` and `configs/`
+are siblings. Use the source commit specified by its `release_manifest.yaml`.
+The final deployment and wastewater reproduction are separate matched bundles;
+do not substitute the final model/index into the historical experiment.
 
 ## Validate and run
 
