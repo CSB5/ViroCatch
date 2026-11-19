@@ -81,22 +81,41 @@ class ReleaseInstructionTests(unittest.TestCase):
         self.assertIn("--duration-minutes 120", guide)
         self.assertIn("2 hours", guide)
 
-    def test_playback_condition_selects_the_correct_method(self) -> None:
+    def test_main_readme_retains_installation_and_deployment_help(self) -> None:
+        document = (ROOT / "README.md").read_text()
+        for required in (
+            "## Install", "torch.cuda.is_available()",
+            "## Add the matched deployment release", "## Validate and run",
+            "## Repository contents", "## Troubleshooting",
+            "## Development and licensing",
+        ):
+            self.assertIn(required, document)
+
+    def test_playback_commands_match_each_conditions_method_and_assets(self) -> None:
         document = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
-        block = next(
+        blocks = [
             block for block in re.findall(r"```bash\n(.*?)```", document, re.S)
-            if 'case "$CONDITION" in' in block
-        )
-        selection = block[:block.index('\nRUN_NAME=')]
-        for method in ("minimap", "virocatch"):
-            for context in ("in", "out"):
-                condition = f"{method}_targets_{context}"
-                script = selection.replace("CONDITION=minimap_targets_in", f"CONDITION={condition}")
-                result = subprocess.run(
-                    ["bash"], input=script + '\nprintf "%s\\n" "$MODE"\n',
-                    capture_output=True, text=True, check=True,
-                )
-                self.assertEqual(result.stdout.strip(), method)
+            if 'bash scripts/run_readfish_playback.sh ' in block
+        ]
+        self.assertEqual(len(blocks), 4)
+        observed = set()
+        for block in blocks:
+            tokens = shlex.split(" ".join(
+                line.rstrip("\\") for line in block.splitlines()
+                if not line.startswith("#")
+            ))
+            values = dict(token.split("=", 1) for token in tokens[:3])
+            condition = values["RUN_NAME"]
+            observed.add(condition)
+            self.assertEqual(values["OUTPUT_ROOT"], f"$RUNS_DIR/{condition}")
+            self.assertEqual(values["TOML"], f"$DATA_ROOT/configs/{condition}.toml")
+            self.assertEqual(tokens[3:], [
+                "bash", "scripts/run_readfish_playback.sh", condition.split("_targets_")[0],
+            ])
+        self.assertEqual(observed, {
+            f"{method}_targets_{context}"
+            for method in ("minimap", "virocatch") for context in ("in", "out")
+        })
 
     def test_download_template_matches_two_part_fresh_playback_layout(self) -> None:
         template = yaml.safe_load(

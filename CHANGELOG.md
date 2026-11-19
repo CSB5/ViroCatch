@@ -8,7 +8,8 @@ changes are recorded here before a release is tagged.
 - Added duration-aware plotting filenames, labels and CSV metadata;
   retained the default two-hour filenames and table schema.
 - Focused the user documentation on final deployment and optional two-hour
-  wastewater figure reproduction.
+  wastewater figure reproduction, retaining the main installation, deployment
+  and troubleshooting instructions with a concise hardware section.
 - Documented experiment-tested hardware, ONT host guidance and GPU/CUDA caveats.
 - Aligned installation and fresh wastewater reproduction instructions with the
   separate deployment bundle and two-part playback downloads, including

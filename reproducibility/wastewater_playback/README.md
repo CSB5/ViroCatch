@@ -24,7 +24,7 @@ OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
 set -euo pipefail
 ```
 
-See [hardware requirements](../../README.md#hardware). The historical run used
+See [hardware requirements](../../README.md#hardware-requirements). The historical run used
 MinKNOW core 6.10.12, Dorado server/client 7.13.6 and Readfish 2024.3.0.
 Use the software versions and source revision recorded in the bundle manifest.
 Allow space for the 36.29 GB FAST5, installed assets, four runs and analysis
@@ -115,26 +115,44 @@ If the socket differs, update all four TOML caller addresses and set
 | `minimap_targets_out` | minimap2 only | Excluded |
 | `virocatch_targets_out` | ViroCatch | Excluded |
 
-Repeat the following block **separately for each condition in the table**.
+Run each condition **separately**, starting a new two-hour MinKNOW run each time.
 Set its MinKNOW output directory to `$RUNS_DIR/<condition>/playback_outputs`
 using the resolved absolute path—the UI does not expand shell variables.
 Wait for **Sequencing**, then promptly start the matching Readfish command:
 
 ```bash
-CONDITION=minimap_targets_in
-case "$CONDITION" in
-  minimap_targets_in|minimap_targets_out) MODE=minimap ;;
-  virocatch_targets_in|virocatch_targets_out) MODE=virocatch ;;
-  *) echo "Choose a condition from the table" >&2; exit 1 ;;
-esac
-RUN_NAME="$CONDITION" \
-OUTPUT_ROOT="$RUNS_DIR/$CONDITION" \
-TOML="$DATA_ROOT/configs/$CONDITION.toml" \
-bash scripts/run_readfish_playback.sh "$MODE"
+# minimap2, targets included
+RUN_NAME=minimap_targets_in \
+OUTPUT_ROOT="$RUNS_DIR/minimap_targets_in" \
+TOML="$DATA_ROOT/configs/minimap_targets_in.toml" \
+bash scripts/run_readfish_playback.sh minimap
 ```
 
-Change `CONDITION` for each new two-hour MinKNOW run. Do not run conditions
-simultaneously or reuse failed-run directories. The helper writes only
+```bash
+# ViroCatch, targets included
+RUN_NAME=virocatch_targets_in \
+OUTPUT_ROOT="$RUNS_DIR/virocatch_targets_in" \
+TOML="$DATA_ROOT/configs/virocatch_targets_in.toml" \
+bash scripts/run_readfish_playback.sh virocatch
+```
+
+```bash
+# minimap2, targets excluded
+RUN_NAME=minimap_targets_out \
+OUTPUT_ROOT="$RUNS_DIR/minimap_targets_out" \
+TOML="$DATA_ROOT/configs/minimap_targets_out.toml" \
+bash scripts/run_readfish_playback.sh minimap
+```
+
+```bash
+# ViroCatch, targets excluded
+RUN_NAME=virocatch_targets_out \
+OUTPUT_ROOT="$RUNS_DIR/virocatch_targets_out" \
+TOML="$DATA_ROOT/configs/virocatch_targets_out.toml" \
+bash scripts/run_readfish_playback.sh virocatch
+```
+
+Do not run conditions simultaneously or reuse failed-run directories. The helper writes only
 `readfish_outputs/`; it neither starts MinKNOW nor sets its duration/output.
 Retain the sequencing summary, pass/fail FASTQs, Readfish TSV/log/PAF and the
 `channels.toml` written inside the MinKNOW run directory.
