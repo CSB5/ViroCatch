@@ -56,16 +56,37 @@ class ReleaseInstructionTests(unittest.TestCase):
                 commands.append(shlex.split(command))
         self.assertEqual(len(commands), 7)
         for command in commands:
-            with self.subTest(script=command[1]):
-                args = parsers[command[1]]().parse_args(command[2:])
-                self.assertIsNone(getattr(args, "metadata", None))
-                self.assertIsNone(getattr(args, "metadata_csv", None))
-                if "analyze_" in command[1]:
-                    self.assertEqual(args.adaptive_condition, "virocatch")
-                    self.assertEqual(args.mapq_min, 20)
-                    self.assertEqual(args.time_bin_seconds, 60)
-                    self.assertEqual(args.control_target_pseudocount, 1.0)
-                    self.assertTrue(args.rebuild_truth_cache)
+            for duration in (15, 120):
+                with self.subTest(script=command[1], duration=duration):
+                    self.check_analysis_arguments(command, parsers, duration)
+
+    def check_analysis_arguments(self, command, parsers, duration) -> None:
+        arguments = [arg.replace("$PLAYBACK_MINUTES", str(duration)) for arg in command[2:]]
+        args = parsers[command[1]]().parse_args(arguments)
+        self.assertIsNone(getattr(args, "metadata", None))
+        self.assertIsNone(getattr(args, "metadata_csv", None))
+        if "analyze_" in command[1]:
+            self.assertEqual(args.adaptive_condition, "virocatch")
+            self.assertEqual(args.mapq_min, 20)
+            self.assertEqual(args.time_bin_seconds, 60)
+            self.assertEqual(args.control_target_pseudocount, 1.0)
+            self.assertTrue(args.rebuild_truth_cache)
+        if "plot_final_" in command[1]:
+            self.assertEqual(args.duration_minutes, duration)
+
+    def test_short_and_full_profile_paths_are_separate(self) -> None:
+        document = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
+        block = next(
+            block for block in re.findall(r"```bash\n(.*?)```", document, re.S)
+            if 'case "$PLAYBACK_MINUTES" in' in block
+        )
+        for minutes, expected in ((15, "runs/validation_15min"), (120, "runs")):
+            script = (
+                f'REPO_ROOT=/tmp/guide-profile-test\nPLAYBACK_MINUTES={minutes}\n'
+                + block + '\nprintf "CHECK:%s\\n" "$RUNS_DIR"\n'
+            )
+            result = subprocess.run(["bash"], input=script, capture_output=True, text=True, check=True)
+            self.assertIn(f"CHECK:/tmp/guide-profile-test/{expected}\n", result.stdout)
 
     def test_download_template_matches_two_part_fresh_playback_layout(self) -> None:
         template = yaml.safe_load(

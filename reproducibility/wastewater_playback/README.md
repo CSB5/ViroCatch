@@ -53,6 +53,45 @@ The commands and layouts below are reviewed against the prepared bundle and
 analysis interfaces. Clean installation and four fresh end-to-end playbacks
 of the release remain acceptance tests, not completed validation claims.
 
+## Short 15-minute validation route
+
+To test installation and the complete workflow without repeating eight hours
+of playback, run **all four conditions for 15 minutes each** (one hour total,
+plus setup and analysis). Before following section 1 in the same Bash shell:
+
+```bash
+export PLAYBACK_MINUTES=15
+```
+
+Otherwise the guide defaults to 120 minutes per condition. The profile setup
+below isolates short runs under `runs/validation_15min/` and analyses under
+`runs/validation_15min_analysis/`. Set the duration to **0.25 hours / 15 minutes
+in MinKNOW for each short run**; shell variables do not configure MinKNOW.
+Keep both full historical analysis groups and the six-sample map unchanged.
+Do not combine short/full runs or fill missing conditions with duplicated data.
+
+Follow all sections, including both comparisons and the final plot. The plot
+command passes the selected duration so short results are not called two-hour
+results. A single condition is only a smoke test: it cannot validate the full
+four-condition comparison/figure. On a reused workstation, a new checkout and
+new Conda environment avoid some contamination but are not equivalent to a
+fresh machine; inventory old data and agree a cleanup scope before deleting it.
+
+For pre-release acceptance, obtain the reviewed test archive, FAST5 and
+`SHA256SUMS` privately from the project owner instead of a public Zenodo URL.
+Follow the same installation layout/checks below. This private handoff does not
+make the data public or establish a distribution licence.
+
+Acceptance means the clean installation, GPU/caller operation, all four analyses,
+both comparisons and the correctly labelled plot work. Record actual timings,
+software and any manual fixes. It does **not** establish that the manuscript's
+two-hour numbers have been independently reproduced. For short runs, inspect
+target/total bases and pseudocount flags as well as AEF; sparse controls can
+make short-run enrichment unstable. See section 13 for cross-machine checks.
+If a selected sample has no usable AEF, inspect its counts and extend/repeat
+that condition if needed. Do not replace unavailable values with zeros or
+borrow results from a longer run to make the validation figure complete.
+
 ## 1. Clone and install ViroCatch
 
 Clone the repository and enter its root directory:
@@ -62,6 +101,24 @@ git clone https://github.com/CSB5/ViroCatch.git
 cd ViroCatch
 REPO_ROOT="$PWD"
 set -euo pipefail
+```
+
+Choose the profile (keep these variables in the same Bash shell throughout):
+
+```bash
+PLAYBACK_MINUTES="${PLAYBACK_MINUTES:-120}"
+RUNS_DIR="$REPO_ROOT/runs"
+OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
+case "$PLAYBACK_MINUTES" in
+  15)
+    RUNS_DIR="$REPO_ROOT/runs/validation_15min"
+    OUTPUTS_DIR="$REPO_ROOT/runs/validation_15min_analysis"
+    ;;
+  120) ;;
+  *) echo "Select PLAYBACK_MINUTES=15 or 120" >&2; exit 1 ;;
+esac
+printf 'Profile: %s minutes per condition\nRuns: %s\nAnalysis: %s\n' \
+  "$PLAYBACK_MINUTES" "$RUNS_DIR" "$OUTPUTS_DIR"
 ```
 
 Install Conda/Miniforge and a compatible NVIDIA driver first. Create and
@@ -114,6 +171,26 @@ After publication, verify both downloads against the published download
 checksums, extract the assets under the directory below, and place the signal
 file at `playback/source.fast5`. Do not put the wastewater files in the main
 deployment's `assets/` directory.
+
+For a private acceptance package, place the three supplied files in
+`$HOME/Downloads/virocatch-wastewater-test/`, or set `DOWNLOADS_DIR` to their
+actual directory. The same commands apply to the future reviewed downloads.
+Use an empty installation destination; do not overwrite an existing dataset:
+
+```bash
+DOWNLOADS_DIR="${DOWNLOADS_DIR:-$HOME/Downloads/virocatch-wastewater-test}"
+(cd "$DOWNLOADS_DIR" && sha256sum -c SHA256SUMS)
+DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
+test ! -e "$DATA_ROOT"
+mkdir -p "$DATA_ROOT/playback"
+tar -xzf "$DOWNLOADS_DIR/virocatch-wastewater-playback-assets-v1.0.0.tar.gz" \
+  -C "$DATA_ROOT"
+cp --reflink=auto "$DOWNLOADS_DIR/source.fast5" "$DATA_ROOT/playback/source.fast5"
+```
+
+The separate download and installed FAST5 can consume two copies of 36.29 GB
+when filesystem cloning is unavailable. Budget additional space for outputs
+and caches; do not assume the input size is the total requirement.
 
 Arrange the extracted bundle as follows:
 
@@ -237,7 +314,7 @@ historical settings for every condition (also recorded in the bundle manifest):
 | Setting | Value |
 | --- | --- |
 | Flow cell / sequencing kit | `FLO-MIN114` / `SQK-RPB114-24` |
-| Run duration / playback mode | 2 hours / `LOOP` |
+| Run duration / playback mode | Selected profile: 120 or 15 minutes / `LOOP` |
 | Channels / sample rate / read break | 512 / 5000 Hz / 0.8 seconds |
 | Basecalling | Enabled; `dna_r10.4.1_e8.2_400bps_fast@v5.2.0` |
 | Barcoding kit / split FASTQ by barcode | `SQK-RPB114-24` / enabled |
@@ -252,20 +329,25 @@ against these settings. Do not silently substitute a different caller model,
 barcoding setup or built-in adaptive-sampling policy for the released Readfish
 configurations. The paired TOMLs define 256 adaptive and 256 control channels.
 
-First perform a five-minute smoke test for each condition. Give these separate
+For the 120-minute profile, first perform a five-minute smoke test per condition. Give these separate
 names/output roots such as `runs/smoke_minimap_targets_in/`; never reuse the
 full-run directories below. Confirm the summary, barcode-split pass/fail FASTQs,
 Readfish TSV, mapper PAF and `channels.toml` are written and the hybrid log
 reports CUDA inference. Then start new full-length runs.
+For the 15-minute profile, inspect the first few minutes of each validation
+run instead; separate five-minute runs are optional. If a run fails, retain its
+logs separately and restart into an empty output directory. Do not concatenate
+partial runs or reuse old analysis caches.
 
-Before each condition, start a fresh two-hour MinKNOW playback from the same
+Before each condition, start a fresh MinKNOW playback for `$PLAYBACK_MINUTES`
+minutes (15 or 120, set manually in the UI) from the same
 released `source.fast5` on simulated position `MS00000`. Use the basecalling
 model recorded in `inputs.example.yaml`, wait until MinKNOW reports
 `Sequencing`, and then run the matching command. Do not run conditions
 simultaneously or combine failed and successful outputs.
 
 In MinKNOW, set the output directory for each condition to
-`$REPO_ROOT/runs/<condition>/playback_outputs` (substitute its condition label).
+`$RUNS_DIR/<condition>/playback_outputs` (substitute its condition label).
 Enable sequencing-summary and FASTQ output. The commands below create only
 the matching `readfish_outputs/`; they do not set MinKNOW's output directory.
 Use the resolved absolute path in the UI; it does not expand shell variables.
@@ -273,25 +355,25 @@ Use the resolved absolute path in the UI; it does not expand shell variables.
 ```bash
 # minimap2, targets included
 RUN_NAME=minimap_targets_in \
-OUTPUT_ROOT="$PWD/runs/minimap_targets_in" \
+OUTPUT_ROOT="$RUNS_DIR/minimap_targets_in" \
 TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/minimap_targets_in.toml" \
 bash scripts/run_readfish_playback.sh minimap
 
 # ViroCatch, targets included
 RUN_NAME=virocatch_targets_in \
-OUTPUT_ROOT="$PWD/runs/virocatch_targets_in" \
+OUTPUT_ROOT="$RUNS_DIR/virocatch_targets_in" \
 TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_in.toml" \
 bash scripts/run_readfish_playback.sh virocatch
 
 # minimap2, targets excluded
 RUN_NAME=minimap_targets_out \
-OUTPUT_ROOT="$PWD/runs/minimap_targets_out" \
+OUTPUT_ROOT="$RUNS_DIR/minimap_targets_out" \
 TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/minimap_targets_out.toml" \
 bash scripts/run_readfish_playback.sh minimap
 
 # ViroCatch, targets excluded
 RUN_NAME=virocatch_targets_out \
-OUTPUT_ROOT="$PWD/runs/virocatch_targets_out" \
+OUTPUT_ROOT="$RUNS_DIR/virocatch_targets_out" \
 TOML="$PWD/.virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_out.toml" \
 bash scripts/run_readfish_playback.sh virocatch
 ```
@@ -299,7 +381,7 @@ bash scripts/run_readfish_playback.sh virocatch
 Run these commands from checkout root, one per fresh MinKNOW run. Do not start
 the next condition until the previous protocol and Readfish have stopped.
 The helper connects to an already-running protocol; it does not start MinKNOW
-or stop sequencing after two hours. Set that duration in MinKNOW itself.
+or set/stop the run at the selected duration. Set that limit in MinKNOW itself.
 
 For each successful condition, retain the MinKNOW sequencing summary,
 `fastq_pass/`, `fastq_fail/`, Readfish TSV and log, mapper PAF, environment
@@ -315,7 +397,7 @@ bash scripts/capture_environment.sh "$REPO_ROOT/runs/environment_capture"
 
 ## 4. Select the newly generated outputs
 
-Use the four fresh runs created in section 3 under `$REPO_ROOT/runs`.
+Use the four fresh runs created in section 3 under the selected `$RUNS_DIR`.
 Each condition has its own `playback_outputs/` and `readfish_outputs/`
 directories. Each playback directory must contain exactly one sequencing summary.
 Each Readfish directory must contain exactly one TSV and may also contain its
@@ -324,8 +406,7 @@ Generated analysis outputs are written under the ignored `runs/` directory.
 
 ```bash
 DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
-RUNS_DIR="$REPO_ROOT/runs"
-OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
+# Keep RUNS_DIR and OUTPUTS_DIR selected by the profile in section 1.
 TRUTH_REFERENCE="$DATA_ROOT/references/combined_references.fasta"
 SAMPLE_SPEC_CSV="$DATA_ROOT/metadata/sample_selection.csv"
 
@@ -496,8 +577,16 @@ python analysis/plot_final_aef_wastewater_spikeins.py \
   --genomes-in "$GENOMES_IN_SUMMARY" \
   --genomes-out "$GENOMES_OUT_SUMMARY" \
   --output-dir "$FINAL_AEF_OUTPUT_DIR" \
+  --duration-minutes "$PLAYBACK_MINUTES" \
   --compact-panel
 ```
+
+The duration argument labels the supplied **end-of-run summaries**; it does not
+truncate a longer run or select its 15-minute bin. Supply the summaries from the
+four actual short runs for the short profile. Default 120-minute runs retain
+the existing `final_aef_2h_...` filenames and `final_aef_2h` CSV column.
+For 15-minute runs the prefix is `final_aef_15min_...`; the CSV uses `final_aef`
+and records `duration_minutes=15`. All bars retain two-decimal AEF labels.
 
 The `--compact-panel` option generates a compact `5.63 × 2.89` inch version of
 the final wastewater comparison plot with editable SVG text,
@@ -528,11 +617,18 @@ Confirm the comparison summaries and final figure files:
 test -s "$GENOMES_IN_SUMMARY" && echo "OK: genomes-in comparison"
 test -s "$GENOMES_OUT_SUMMARY" && echo "OK: genomes-out comparison"
 
+if [[ "$PLAYBACK_MINUTES" == 120 ]]; then
+  PLOT_DURATION_TAG=2h
+else
+  PLOT_DURATION_TAG="${PLAYBACK_MINUTES}min"
+fi
+PLOT_PREFIX="final_aef_${PLOT_DURATION_TAG}_wastewater_spikeins_minimap2_vs_virocatch"
+
 for final_file in \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_plot_data.csv \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.png \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.svg \
-  final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_compact_panel.pdf
+  "${PLOT_PREFIX}_plot_data.csv" \
+  "${PLOT_PREFIX}_compact_panel.png" \
+  "${PLOT_PREFIX}_compact_panel.svg" \
+  "${PLOT_PREFIX}_compact_panel.pdf"
 do
   test -s "$FINAL_AEF_OUTPUT_DIR/$final_file" && echo "OK: $final_file"
 done
@@ -543,11 +639,11 @@ target-genome conditions × two methods. Confirm that it contains only the
 externally selected barcodes:
 
 ```bash
-python - "$FINAL_AEF_OUTPUT_DIR/final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_plot_data.csv" "$SAMPLE_SPEC_CSV" <<'PY'
+python - "$FINAL_AEF_OUTPUT_DIR/${PLOT_PREFIX}_plot_data.csv" "$SAMPLE_SPEC_CSV" "$PLAYBACK_MINUTES" <<'PY'
 import csv
 import sys
 
-plot_path, spec_path = sys.argv[1:]
+plot_path, spec_path, duration = sys.argv[1:]
 with open(plot_path, newline="", encoding="utf-8") as handle:
     rows = list(csv.DictReader(handle))
 with open(spec_path, newline="", encoding="utf-8-sig") as handle:
@@ -556,6 +652,10 @@ with open(spec_path, newline="", encoding="utf-8-sig") as handle:
 observed = {row["barcode"] for row in rows}
 assert len(rows) == len(expected) * 4, f"unexpected row count: {len(rows)}"
 assert observed == expected, f"unexpected barcodes: {sorted(observed)}"
+assert all(row["sample_name"] == row["spike_in_copies"] == "" for row in rows)
+if float(duration) != 120:
+    assert all(float(row["duration_minutes"]) == float(duration) for row in rows)
+    assert "final_aef_2h" not in rows[0]
 print("OK: final plotting table contains only externally selected barcodes")
 PY
 ```
@@ -569,7 +669,30 @@ For provenance, archive together:
 - both `comparison_manifest.json` files;
 - the final plotting-data CSV and vector figure.
 
+For private cross-machine validation, copy the **same fresh run outputs**
+(sequencing summary, pass/fail FASTQs, `channels.toml`, Readfish TSV/log/PAF)
+back to the original workstation and rebuild their analyses without old truth
+caches. With matched software/settings, the numerical data should agree apart
+from numerical precision; paths, timestamps and image bytes need not match.
+Keep these diagnostic outputs private, outside the distributed input bundle.
+
+A comparison with the first 15-minute bin of an independent historical replay
+is a separate, approximate biological/operational check. Use the same summary
+`start_time` basis and exact `time_bin_min=15`, not each table's last row or the
+nearest available bin. The analysis bins reads by start time and counts their
+whole sequence lengths; stopping a short run can introduce boundary differences.
+Inspect target/total bases, adaptive/control target fractions, actual adaptive
+runtime, latency and pseudocount flags before interpreting AEF differences.
+Do not impose an arbitrary percentage-agreement threshold on sparse short runs.
+
+Successful short acceptance should be recorded as "fresh-machine four-condition
+15-minute workflow validated", not "two-hour manuscript results reproduced".
+
 ## Expected final outputs
+
+The tree below shows the default 120-minute profile. For short acceptance,
+use `runs/validation_15min_analysis/` and replace `final_aef_2h_` with
+`final_aef_15min_` in the four final plotting filenames.
 
 ```text
 runs/manuscript_playback_analysis/

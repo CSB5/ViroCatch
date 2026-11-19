@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Plot final 2-hour AEF for externally specified wastewater spike-ins."""
+"""Plot end-of-run AEF for externally specified wastewater spike-ins."""
 
 from __future__ import annotations
 
 import argparse
 import csv
+import math
 from pathlib import Path
 
 import matplotlib
@@ -25,6 +26,29 @@ CONTEXT_ORDER = ["genomes in", "genomes out"]
 METHOD_ORDER = ["minimap2", "ViroCatch"]
 COLORS = {"minimap2": "#1f77b4", "ViroCatch": "#2ca02c"}
 OUTPUT_NAME = "final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch"
+
+
+def positive_duration(value: str) -> float:
+    try:
+        minutes = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("Duration must be a positive finite number") from exc
+    if not math.isfinite(minutes) or minutes <= 0:
+        raise argparse.ArgumentTypeError("Duration must be a positive finite number")
+    return minutes
+
+
+def duration_tag(minutes: float) -> str:
+    return f"{minutes / 60:g}h" if minutes % 60 == 0 else f"{minutes:g}min"
+
+
+def output_name_for_duration(minutes: float) -> str:
+    return f"final_aef_{duration_tag(minutes)}_wastewater_spikeins_minimap2_vs_virocatch"
+
+
+def aef_value_column(minutes: float) -> str:
+    # Preserve the existing manuscript CSV schema for the default 120-minute run.
+    return "final_aef_2h" if minutes == 120 else "final_aef"
 
 
 def parser() -> argparse.ArgumentParser:
@@ -50,6 +74,14 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--genomes-in", type=Path, required=True)
     result.add_argument("--genomes-out", type=Path, required=True)
     result.add_argument("--output-dir", type=Path, required=True)
+    result.add_argument(
+        "--duration-minutes", type=positive_duration, default=120.0,
+        help=(
+            "Nominal duration of the supplied end-of-run comparison summaries "
+            "(default: 120). Controls labels, filenames and exported duration metadata; "
+            "does NOT truncate a longer run or extract a time point."
+        ),
+    )
     result.add_argument(
         "--compact-panel",
         action="store_true",
@@ -155,6 +187,7 @@ def read_comparison(
     context: str,
     metadata: dict[str, dict[str, str]] | None,
     sample_specs: dict[str, dict[str, str]],
+    duration_minutes: float = 120.0,
 ) -> list[dict[str, str | float]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -196,6 +229,13 @@ def read_comparison(
             ("minimap2", minimap_column),
             ("ViroCatch", virocatch_column),
         ):
+            value = float(source[column])
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"AEF is unavailable for {barcode}, {context}, {method}. "
+                    "Inspect adaptive/control read counts and pseudocount flags; "
+                    "a short validation run may need more data."
+                )
             output.append(
                 {
                     "plot_group": spec["plot_group"],
@@ -206,10 +246,12 @@ def read_comparison(
                     "sample_name": meta.get("sample_name", ""),
                     "target": target,
                     "method": method,
-                    "final_aef_2h": float(source[column]),
+                    aef_value_column(duration_minutes): value,
                     "source_csv": str(path.resolve()),
                 }
             )
+            if duration_minutes != 120:
+                output[-1]["duration_minutes"] = duration_minutes
     return output
 
 
@@ -228,7 +270,9 @@ def sort_rows(
     )
 
 
-def write_plot_data(rows: list[dict[str, str | float]], output: Path) -> None:
+def write_plot_data(
+    rows: list[dict[str, str | float]], output: Path, duration_minutes: float = 120.0,
+) -> None:
     fields = [
         "plot_group",
         "genome_context",
@@ -238,9 +282,11 @@ def write_plot_data(rows: list[dict[str, str | float]], output: Path) -> None:
         "sample_name",
         "target",
         "method",
-        "final_aef_2h",
+        aef_value_column(duration_minutes),
         "source_csv",
     ]
+    if duration_minutes != 120:
+        fields.insert(fields.index("final_aef"), "duration_minutes")
     with output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
@@ -254,14 +300,17 @@ def draw_plot(
     level_order: list[str],
     *,
     compact_panel: bool = False,
+    duration_minutes: float = 120.0,
 ) -> None:
+    value_column = aef_value_column(duration_minutes)
+    tag = duration_tag(duration_minutes)
     values = {
         (
             str(row["plot_group"]),
             str(row["genome_context"]),
             str(row["spike_in_level"]),
             str(row["method"]),
-        ): float(row["final_aef_2h"])
+        ): float(row[value_column])
         for row in rows
     }
 
@@ -333,10 +382,12 @@ def draw_plot(
         if group_index < len(group_order) - 1:
             cursor += group_gap
 
-    max_value = max(float(row["final_aef_2h"]) for row in rows)
+    max_value = max(float(row[value_column]) for row in rows)
     ax.set_ylim(0, max_value * 1.17)
     if not compact_panel:
-        ax.set_ylabel("Final AEF (2h)", fontsize=16, fontweight="bold")
+        ax.set_ylabel(f"Final AEF ({tag})", fontsize=16, fontweight="bold")
+    elif duration_minutes != 120:
+        ax.set_title(f"Final AEF ({tag})", fontsize=7, pad=10, loc="left")
     ax.set_xticks(tick_positions, tick_labels)
     if compact_panel:
         ax.tick_params(axis="x", labelsize=6, width=0.7, length=2.5, pad=2)
@@ -364,6 +415,10 @@ def draw_plot(
             zorder=2,
         )
         ax.spines["top"].set_visible(False)
+        short_legend = (
+            {"bbox_to_anchor": (1.0, 1.16), "ncol": 2}
+            if duration_minutes != 120 else {}
+        )
         legend = ax.legend(
             loc="upper right",
             fontsize=6.8,
@@ -375,11 +430,16 @@ def draw_plot(
             labelspacing=0.4,
             handlelength=1.8,
             handletextpad=0.6,
+            **short_legend,
         )
         legend.get_frame().set_linewidth(0.6)
     else:
+        duration_description = (
+            f"{duration_minutes / 60:g}-hour" if duration_minutes % 60 == 0
+            else f"{duration_minutes:g}-minute"
+        )
         ax.set_title(
-            "Final AEF after 2-hour wastewater spike-in playback",
+            f"Final AEF after {duration_description} wastewater spike-in playback",
             fontsize=18,
             pad=15,
         )
@@ -447,7 +507,10 @@ def draw_plot(
         )
 
     if compact_panel:
-        fig.subplots_adjust(left=0.075, right=0.99, top=0.96, bottom=0.31)
+        fig.subplots_adjust(
+            left=0.075, right=0.99,
+            top=0.96 if duration_minutes == 120 else 0.88, bottom=0.31,
+        )
     else:
         fig.subplots_adjust(left=0.08, right=0.985, top=0.88, bottom=0.28)
     for suffix in (".png", ".svg", ".pdf"):
@@ -472,6 +535,7 @@ def main() -> None:
         "genomes in",
         metadata,
         sample_specs,
+        duration_minutes=args.duration_minutes,
     )
     rows.extend(
         read_comparison(
@@ -479,21 +543,24 @@ def main() -> None:
             "genomes out",
             metadata,
             sample_specs,
+            duration_minutes=args.duration_minutes,
         )
     )
     sort_rows(rows, group_order, level_order)
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_name = OUTPUT_NAME
+    output_name = output_name_for_duration(args.duration_minutes)
+    data_name = output_name
     if args.compact_panel:
         output_name += "_compact_panel"
     output_stem = output_dir / output_name
-    write_plot_data(rows, output_dir / f"{OUTPUT_NAME}_plot_data.csv")
+    write_plot_data(rows, output_dir / f"{data_name}_plot_data.csv", args.duration_minutes)
     draw_plot(
         rows,
         output_stem,
         group_order,
         level_order,
         compact_panel=args.compact_panel,
+        duration_minutes=args.duration_minutes,
     )
     print(f"Wrote {len(rows)} plotting rows and figures to {output_dir}")
 

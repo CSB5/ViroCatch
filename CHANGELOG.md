@@ -5,6 +5,10 @@ changes are recorded here before a release is tagged.
 
 ## Unreleased
 
+- Added a four-condition 15-minute acceptance route and private-download install
+  instructions, with isolated short/full run paths.
+- Added duration-aware plotting filenames, labels and short-run CSV metadata;
+  retained the default two-hour filenames and table schema.
 - Documented experiment-tested hardware, ONT host guidance and GPU/CUDA caveats.
 - Aligned installation and fresh wastewater reproduction instructions with the
   separate deployment bundle and two-part playback downloads, including

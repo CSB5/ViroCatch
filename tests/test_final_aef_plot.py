@@ -155,6 +155,66 @@ class FinalAefPlotTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Target mismatch for barcode1"):
             plotting.read_comparison(self.summaries[0], "genomes in", None, specs)
 
+    def test_short_run_has_duration_aware_files_labels_and_data(self) -> None:
+        output = self.root / "short"
+        self.run_plot(output, "--duration-minutes", "15")
+        name = plotting.output_name_for_duration(15)
+        self.assertIn("15min", name)
+        with (output / f"{name}_plot_data.csv").open(newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(all(float(row["duration_minutes"]) == 15 for row in rows))
+        self.assertNotIn("final_aef_2h", rows[0])
+        self.assertEqual(sorted(float(row["final_aef"]) for row in rows), [2, 3, 4, 5, 12, 13, 14, 15])
+        self.assertTrue(all(row["sample_name"] == row["spike_in_copies"] == "" for row in rows))
+        for suffix in (".png", ".svg", ".pdf"):
+            self.assertGreater((output / f"{name}_compact_panel{suffix}").stat().st_size, 0)
+        self.assertIn("Final AEF (15min)", (output / f"{name}_compact_panel.svg").read_text())
+        self.assertFalse(any("2h" in path.name for path in output.iterdir()))
+
+    def test_duration_validation_and_backward_compatible_names(self) -> None:
+        self.assertEqual(plotting.output_name_for_duration(120), plotting.OUTPUT_NAME)
+        self.assertEqual(plotting.duration_tag(60), "1h")
+        self.assertEqual(plotting.duration_tag(0.5), "0.5min")
+        for value in ("0", "-1", "nan", "inf", "-inf", "not-a-number"):
+            with self.subTest(value=value):
+                with self.assertRaises(plotting.argparse.ArgumentTypeError):
+                    plotting.positive_duration(value)
+
+    def test_unavailable_short_run_aef_is_rejected_with_useful_explanation(self) -> None:
+        self.summaries[0].write_text(
+            "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
+            "barcode1,Enterovirus_example,nan,3\n"
+            "barcode2,Rhinovirus_example,4,5\n"
+        )
+        specs, _, _ = plotting.read_sample_specs(self.spec)
+        with self.assertRaisesRegex(ValueError, "short validation run may need more data"):
+            plotting.read_comparison(
+                self.summaries[0], "genomes in", None, specs, duration_minutes=15,
+            )
+
+    def test_short_compact_legend_does_not_cover_bar_labels(self) -> None:
+        specs, groups, levels = plotting.read_sample_specs(self.spec)
+        rows = []
+        for path, context in zip(self.summaries, plotting.CONTEXT_ORDER):
+            rows.extend(plotting.read_comparison(path, context, None, specs, duration_minutes=15))
+        with mock.patch.object(plotting.plt, "close"):
+            plotting.draw_plot(
+                rows, self.root / "short_legend", groups, levels,
+                compact_panel=True, duration_minutes=15,
+            )
+            figure = plotting.plt.gcf()
+        try:
+            figure.canvas.draw()
+            renderer = figure.canvas.get_renderer()
+            axes = figure.axes[0]
+            legend_box = axes.get_legend().get_window_extent(renderer)
+            for label in axes.texts:
+                if isinstance(label, Annotation):
+                    self.assertFalse(legend_box.overlaps(label.get_window_extent(renderer)))
+        finally:
+            plotting.plt.close(figure)
+
 
 if __name__ == "__main__":
     unittest.main()

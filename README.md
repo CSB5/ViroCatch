@@ -186,6 +186,11 @@ FASTQ, sequencing summaries and Readfish outputs are not distributed.
 
 **[Wastewater MinKNOW playback and AEF reproduction](reproducibility/wastewater_playback/README.md)**
 
+For fresh-machine workflow acceptance without an eight-hour replay, use the
+guide's [15-minute validation route](reproducibility/wastewater_playback/README.md#short-15-minute-validation-route):
+four short conditions, separate output directories and duration-aware plots.
+This validates the workflow, not the manuscript's two-hour numerical results.
+
 The source FAST5 and associated experiment bundle are being prepared for
 release. Until the guide's placeholders are replaced with a stable URL,
 licence, version, and checksums, the public workflow is documented but cannot
