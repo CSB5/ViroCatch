@@ -56,13 +56,11 @@ class ReleaseInstructionTests(unittest.TestCase):
                 commands.append(shlex.split(command))
         self.assertEqual(len(commands), 7)
         for command in commands:
-            for duration in (15, 120):
-                with self.subTest(script=command[1], duration=duration):
-                    self.check_analysis_arguments(command, parsers, duration)
+            with self.subTest(script=command[1]):
+                self.check_analysis_arguments(command, parsers)
 
-    def check_analysis_arguments(self, command, parsers, duration) -> None:
-        arguments = [arg.replace("$PLAYBACK_MINUTES", str(duration)) for arg in command[2:]]
-        args = parsers[command[1]]().parse_args(arguments)
+    def check_analysis_arguments(self, command, parsers) -> None:
+        args = parsers[command[1]]().parse_args(command[2:])
         self.assertIsNone(getattr(args, "metadata", None))
         self.assertIsNone(getattr(args, "metadata_csv", None))
         if "analyze_" in command[1]:
@@ -72,21 +70,33 @@ class ReleaseInstructionTests(unittest.TestCase):
             self.assertEqual(args.control_target_pseudocount, 1.0)
             self.assertTrue(args.rebuild_truth_cache)
         if "plot_final_" in command[1]:
-            self.assertEqual(args.duration_minutes, duration)
+            self.assertEqual(args.duration_minutes, 120)
 
-    def test_short_and_full_profile_paths_are_separate(self) -> None:
+    def test_public_docs_focus_on_deployment_and_two_hour_reproduction(self) -> None:
+        for relative in ("README.md", "reproducibility/wastewater_playback/README.md"):
+            text = (ROOT / relative).read_text()
+            for private_detail in ("PLAYBACK_MINUTES", "validation_15min", "short-15-minute-validation-route", "private acceptance"):
+                self.assertNotIn(private_detail, text)
+        guide = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
+        self.assertIn("--duration-minutes 120", guide)
+        self.assertIn("2 hours", guide)
+
+    def test_playback_condition_selects_the_correct_method(self) -> None:
         document = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
         block = next(
             block for block in re.findall(r"```bash\n(.*?)```", document, re.S)
-            if 'case "$PLAYBACK_MINUTES" in' in block
+            if 'case "$CONDITION" in' in block
         )
-        for minutes, expected in ((15, "runs/validation_15min"), (120, "runs")):
-            script = (
-                f'REPO_ROOT=/tmp/guide-profile-test\nPLAYBACK_MINUTES={minutes}\n'
-                + block + '\nprintf "CHECK:%s\\n" "$RUNS_DIR"\n'
-            )
-            result = subprocess.run(["bash"], input=script, capture_output=True, text=True, check=True)
-            self.assertIn(f"CHECK:/tmp/guide-profile-test/{expected}\n", result.stdout)
+        selection = block[:block.index('\nRUN_NAME=')]
+        for method in ("minimap", "virocatch"):
+            for context in ("in", "out"):
+                condition = f"{method}_targets_{context}"
+                script = selection.replace("CONDITION=minimap_targets_in", f"CONDITION={condition}")
+                result = subprocess.run(
+                    ["bash"], input=script + '\nprintf "%s\\n" "$MODE"\n',
+                    capture_output=True, text=True, check=True,
+                )
+                self.assertEqual(result.stdout.strip(), method)
 
     def test_download_template_matches_two_part_fresh_playback_layout(self) -> None:
         template = yaml.safe_load(
