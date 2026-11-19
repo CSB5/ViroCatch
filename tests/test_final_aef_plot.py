@@ -6,6 +6,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from matplotlib.text import Annotation
 
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -118,6 +121,33 @@ class FinalAefPlotTests(unittest.TestCase):
         specs["barcode3"] = specs["barcode1"]
         with self.assertRaisesRegex(ValueError, "missing expected barcodes: barcode3"):
             plotting.read_comparison(self.summaries[0], "genomes in", None, specs)
+
+    def test_every_bar_has_its_aef_value_above_it_in_both_layouts(self) -> None:
+        specs, groups, levels = plotting.read_sample_specs(self.spec)
+        rows = []
+        for path, context in zip(self.summaries, plotting.CONTEXT_ORDER):
+            rows.extend(plotting.read_comparison(path, context, None, specs))
+        for compact in (False, True):
+            with self.subTest(compact_panel=compact):
+                with mock.patch.object(plotting.plt, "close"):
+                    plotting.draw_plot(
+                        rows, self.root / f"labels_{compact}", groups, levels,
+                        compact_panel=compact,
+                    )
+                    figure = plotting.plt.gcf()
+                try:
+                    axes = figure.axes[0]
+                    labels = [text for text in axes.texts if isinstance(text, Annotation)]
+                    self.assertEqual(len(labels), len(rows))
+                    self.assertEqual(len(axes.patches), len(rows))
+                    for bar, label in zip(axes.patches, labels):
+                        self.assertEqual(label.get_text(), f"{bar.get_height():.2f}")
+                        self.assertAlmostEqual(label.xy[0], bar.get_x() + bar.get_width() / 2)
+                        self.assertEqual(label.xy[1], bar.get_height())
+                        self.assertGreater(label.get_position()[1], 0)
+                        self.assertEqual(label.get_va(), "bottom")
+                finally:
+                    plotting.plt.close(figure)
 
     def test_wrong_target_is_rejected_without_spreadsheet(self) -> None:
         specs, _, _ = plotting.read_sample_specs(self.spec)

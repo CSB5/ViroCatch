@@ -55,7 +55,7 @@ def parser() -> argparse.ArgumentParser:
         action="store_true",
         help=(
             "Generate the compact 5.63 x 2.89 inch final comparison plot with "
-            "editable SVG text, virus labels, and no bar-value annotations"
+            "editable SVG text, virus labels, and AEF values above every bar"
         ),
     )
     return result
@@ -313,17 +313,16 @@ def draw_plot(
                         ),
                         zorder=3,
                     )
-                    if not compact_panel:
-                        ax.annotate(
-                            f"{value:.2f}",
-                            (x_value, value),
-                            xytext=(0, 4),
-                            textcoords="offset points",
-                            ha="center",
-                            va="bottom",
-                            fontsize=9,
-                            annotation_clip=False,
-                        )
+                    ax.annotate(
+                        f"{value:.2f}",
+                        (x_value, value),
+                        xytext=(0, 2 if compact_panel else 4),
+                        textcoords="offset points",
+                        ha="center",
+                        va="bottom",
+                        fontsize=4 if compact_panel else 9,
+                        annotation_clip=False,
+                    )
                 cursor += level_step
             context_end = cursor - level_step
             context_spans.append((context, context_start, context_end))

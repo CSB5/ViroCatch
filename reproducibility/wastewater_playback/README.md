@@ -369,7 +369,8 @@ python analysis/plot_final_aef_wastewater_spikeins.py \
 
 The `--compact-panel` option generates a compact `5.63 × 2.89` inch version of
 the final wastewater comparison plot with editable SVG text,
-Enterovirus/Rhinovirus labels, no values printed above the bars, and the method colors `#1f77b4` for
+Enterovirus/Rhinovirus labels, AEF values printed above every bar to two decimal
+places, and the method colors `#1f77b4` for
 minimap2 and `#2ca02c` for ViroCatch. It exports the exact plotting data
 alongside PNG, SVG, and PDF figures.
 
