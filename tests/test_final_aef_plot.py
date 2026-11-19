@@ -1,0 +1,130 @@
+from __future__ import annotations
+
+import csv
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+ANALYSIS_DIR = REPO_ROOT / "analysis"
+if str(ANALYSIS_DIR) not in sys.path:
+    sys.path.insert(0, str(ANALYSIS_DIR))
+
+import plot_final_aef_wastewater_spikeins as plotting
+
+
+class FinalAefPlotTests(unittest.TestCase):
+    def setUp(self) -> None:
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.spec = self.root / "sample_selection.csv"
+        self.spec.write_text(
+            "barcode,plot_group,spike_in_level,target_contains\n"
+            "barcode1,Enterovirus,0.01,Enterovirus_example\n"
+            "barcode2,Rhinovirus,0.01,Rhinovirus_example\n",
+            encoding="utf-8",
+        )
+        self.summaries = []
+        for context, offset in (("in", 0), ("out", 10)):
+            path = self.root / f"{context}.csv"
+            path.write_text(
+                "barcode,target,Minimap-only AEF,ViroCatch AEF,sample_mixture\n"
+                f"barcode1,Enterovirus_example,{2 + offset},{3 + offset},private-label\n"
+                f"barcode2,Rhinovirus_example,{4 + offset},{5 + offset},private-label\n",
+                encoding="utf-8",
+            )
+            self.summaries.append(path)
+
+    def run_plot(self, output: Path, *extra_args: str) -> None:
+        result = subprocess.run(
+            [
+                sys.executable,
+                str(ANALYSIS_DIR / "plot_final_aef_wastewater_spikeins.py"),
+                "--sample-spec", str(self.spec),
+                "--genomes-in", str(self.summaries[0]),
+                "--genomes-out", str(self.summaries[1]),
+                "--output-dir", str(output),
+                "--compact-panel",
+                *extra_args,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def read_plot_rows(self, output: Path) -> list[dict[str, str]]:
+        with (output / f"{plotting.OUTPUT_NAME}_plot_data.csv").open(
+            newline="", encoding="utf-8"
+        ) as handle:
+            return list(csv.DictReader(handle))
+
+    def test_public_plot_needs_no_spreadsheet_and_matches_annotated_figure(self) -> None:
+        public = self.root / "public"
+        self.run_plot(public)
+        rows = self.read_plot_rows(public)
+        self.assertEqual(len(rows), 8)
+        self.assertEqual({row["plot_group"] for row in rows}, {"Enterovirus", "Rhinovirus"})
+        expected = {
+            ("barcode1", "genomes in", "minimap2"): 2,
+            ("barcode1", "genomes in", "ViroCatch"): 3,
+            ("barcode2", "genomes in", "minimap2"): 4,
+            ("barcode2", "genomes in", "ViroCatch"): 5,
+            ("barcode1", "genomes out", "minimap2"): 12,
+            ("barcode1", "genomes out", "ViroCatch"): 13,
+            ("barcode2", "genomes out", "minimap2"): 14,
+            ("barcode2", "genomes out", "ViroCatch"): 15,
+        }
+        self.assertEqual(
+            {
+                (row["barcode"], row["genome_context"], row["method"]): float(row["final_aef_2h"])
+                for row in rows
+            },
+            expected,
+        )
+        self.assertTrue(all(row["sample_name"] == row["spike_in_copies"] == "" for row in rows))
+        self.assertNotIn("private-label", str(rows))
+        for suffix in (".png", ".svg", ".pdf"):
+            self.assertGreater(
+                (public / f"{plotting.OUTPUT_NAME}_compact_panel{suffix}").stat().st_size,
+                0,
+            )
+
+        metadata = self.root / "local_annotations.csv"
+        metadata.write_text(
+            "Sample name,Description,Spike-in amt,BC\n"
+            "local-name-1,wastewater mixture,100,1\n"
+            "local-name-2,wastewater mixture,200,2\n",
+            encoding="utf-8",
+        )
+        annotated = self.root / "annotated"
+        self.run_plot(annotated, "--metadata", str(metadata))
+        annotated_rows = self.read_plot_rows(annotated)
+        self.assertEqual(
+            [row["final_aef_2h"] for row in annotated_rows],
+            [row["final_aef_2h"] for row in rows],
+        )
+        self.assertEqual({row["sample_name"] for row in annotated_rows}, {"local-name-1", "local-name-2"})
+        self.assertEqual({row["spike_in_copies"] for row in annotated_rows}, {"100", "200"})
+        figure = f"{plotting.OUTPUT_NAME}_compact_panel.png"
+        self.assertEqual((public / figure).read_bytes(), (annotated / figure).read_bytes())
+
+    def test_missing_selected_barcode_is_rejected_without_spreadsheet(self) -> None:
+        specs, _, _ = plotting.read_sample_specs(self.spec)
+        specs["barcode3"] = specs["barcode1"]
+        with self.assertRaisesRegex(ValueError, "missing expected barcodes: barcode3"):
+            plotting.read_comparison(self.summaries[0], "genomes in", None, specs)
+
+    def test_wrong_target_is_rejected_without_spreadsheet(self) -> None:
+        specs, _, _ = plotting.read_sample_specs(self.spec)
+        specs["barcode1"]["target_contains"] = "Unexpected_target"
+        with self.assertRaisesRegex(ValueError, "Target mismatch for barcode1"):
+            plotting.read_comparison(self.summaries[0], "genomes in", None, specs)
+
+
+if __name__ == "__main__":
+    unittest.main()

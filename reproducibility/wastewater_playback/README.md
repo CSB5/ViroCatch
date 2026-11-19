@@ -7,7 +7,7 @@ minimap2-only adaptive sampling with ViroCatch for Enterovirus and Rhinovirus
 spike-ins at `0.01%`, `0.05%`, and `0.1%` after two hours, with the evaluation
 genomes either included in or excluded from the online decision assets.
 
-The raw FAST5 and experiment bundle are awaiting data-owner approval. Until
+The raw FAST5 and companion experiment bundle are being prepared for release. Until
 the placeholders in [`inputs.example.yaml`](inputs.example.yaml) are replaced
 with an approved URL, licence, version, and checksums, this public workflow
 cannot be executed end to end. Large signal, FASTQ, Readfish, and generated
@@ -73,9 +73,9 @@ record any hardware or software differences.
 
 ## 2. Obtain and arrange the input data
 
-Obtain the authorized, de-identified playback-analysis data bundle associated
-with the manuscript. The source FAST5 and experiment bundle are awaiting data-
-owner approval for public release. The project must add the stable download
+Obtain the playback-analysis data bundle associated with the manuscript once
+it is published. The source FAST5 and companion bundle are being prepared for
+release. The project must add the stable download
 URL, version, licence, and archive checksum to `inputs.example.yaml` before
 claiming that this workflow is publicly executable end to end.
 
@@ -93,25 +93,34 @@ Arrange the extracted bundle as follows:
 │   ├── targets_in/
 │   └── targets_out/
 ├── metadata/
-│   ├── wastewater_spikeins.csv
 │   └── sample_selection.csv
 ├── references/combined_references.fasta
 └── archived_runs/                 # Released outputs used for exact values
 ```
 
-The metadata CSV must retain the columns `Sample name`, `Description`,
-`Spike-in amt`, and the sequencing `BC` column. `sample_selection.csv` is kept
-with the authorized data and must contain:
+The focused `sample_selection.csv` is kept with the external bundle and contains
+only the mapping needed to select the wastewater samples and label the figure:
 
 ```csv
 barcode,plot_group,spike_in_level,target_contains
-<barcode>,<public plot label>,<display level>,<text identifying the truth target>
+<barcode>,<public plot label>,<percentage without the percent sign>,<text identifying the truth target>
 ```
 
-Do not commit the populated sample-spec file. Its rows encode the data-owner-
-controlled barcode, target, and spike-in mapping and should be distributed
-only with the approved bundle. Recorded copy amounts from the metadata are
-preserved only in ignored generated plotting tables.
+Include only the six wastewater spike-ins used in the manuscript figure;
+exclude virus-only mixtures. Row order determines plot-group and spike-in-level
+order, so list levels as `0.01`, `0.05`, then `0.1` within each virus group.
+The target text is checked against both comparison summaries before plotting.
+Keep the populated mapping in the external bundle rather than Git.
+
+The original sample spreadsheet is not distributed or required. Playback, AEF
+calculation, method comparison, and the final plot use the released files above.
+The public plotting command leaves `sample_name` and `spike_in_copies` blank in
+its exported CSV; percentages and virus labels come from `sample_selection.csv`.
+For local annotation only, the plotting script still accepts optional
+`--metadata <spreadsheet.csv>`. Supplying it enables the legacy wastewater checks
+and adds original sample names/copy counts to the exported table; it does not
+change AEF values, bar heights or figure labels. Do not include those enriched
+tables in the public bundle.
 
 ## 3. Run the four MinKNOW playbacks
 
@@ -193,7 +202,6 @@ DATA_ROOT="$REPO_ROOT/.virocatch-assets/wastewater-playback-v1"
 RUNS_DIR="$DATA_ROOT/archived_runs"
 OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
 TRUTH_REFERENCE="$DATA_ROOT/references/combined_references.fasta"
-METADATA_CSV="$DATA_ROOT/metadata/wastewater_spikeins.csv"
 SAMPLE_SPEC_CSV="$DATA_ROOT/metadata/sample_selection.csv"
 
 # Populate these from the authorized external experiment manifest.
@@ -205,7 +213,6 @@ Check the required inputs before starting:
 
 ```bash
 test -s "$TRUTH_REFERENCE"
-test -s "$METADATA_CSV"
 test -s "$SAMPLE_SPEC_CSV"
 
 for condition in minimap_targets_in virocatch_targets_in minimap_targets_out virocatch_targets_out; do
@@ -317,7 +324,6 @@ python analysis/compare_playback_outputs.py \
   --analysis "ViroCatch=$OUTPUTS_DIR/virocatch_targets_in" \
   --column-title "Minimap-only=Minimap-only AEF — index includes targets" \
   --column-title "ViroCatch=ViroCatch AEF — index + model include targets" \
-  --metadata-csv "$METADATA_CSV" \
   --output-dir "$OUTPUTS_DIR/comparisons/targets_in"
 ```
 
@@ -329,12 +335,13 @@ python analysis/compare_playback_outputs.py \
   --analysis "ViroCatch=$OUTPUTS_DIR/virocatch_targets_out" \
   --column-title "Minimap-only=Minimap-only AEF — index excludes targets" \
   --column-title "ViroCatch=ViroCatch AEF — index + model exclude targets" \
-  --metadata-csv "$METADATA_CSV" \
   --output-dir "$OUTPUTS_DIR/comparisons/targets_out"
 ```
 
 Each comparison writes `comparison_manifest.json` plus CSV, TSV, and Markdown
 AEF summaries under its `tables/` directory.
+The optional `--metadata-csv` argument is omitted, so original sample-mixture
+names are not added to the comparison output.
 
 ## 12. Generate the final wastewater spike-in plot
 
@@ -344,7 +351,6 @@ GENOMES_OUT_SUMMARY="$OUTPUTS_DIR/comparisons/targets_out/tables/aef_comparison_
 FINAL_AEF_OUTPUT_DIR="$OUTPUTS_DIR/comparisons/final_aef_wastewater_spikeins"
 
 python analysis/plot_final_aef_wastewater_spikeins.py \
-  --metadata "$METADATA_CSV" \
   --sample-spec "$SAMPLE_SPEC_CSV" \
   --genomes-in "$GENOMES_IN_SUMMARY" \
   --genomes-out "$GENOMES_OUT_SUMMARY" \

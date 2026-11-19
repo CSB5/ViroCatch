@@ -1,7 +1,7 @@
-# Replace every PENDING value after data-owner approval. The approved release
+# Replace every PENDING value when the reviewed bundle is published. The release
 # manifest is authoritative if it differs from this template.
 dataset:
-  url: PENDING_DATA_OWNER_APPROVAL
+  url: PENDING_PUBLIC_RELEASE
   doi: PENDING
   version: PENDING
   license: PENDING
@@ -20,7 +20,6 @@ inputs:
   minimap_targets_out_toml: .virocatch-assets/wastewater-playback-v1/configs/minimap_targets_out.toml
   virocatch_targets_out_toml: .virocatch-assets/wastewater-playback-v1/configs/virocatch_targets_out.toml
   truth_reference: .virocatch-assets/wastewater-playback-v1/references/combined_references.fasta
-  metadata: .virocatch-assets/wastewater-playback-v1/metadata/wastewater_spikeins.csv
   sample_selection: .virocatch-assets/wastewater-playback-v1/metadata/sample_selection.csv
 
 checksums:

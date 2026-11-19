@@ -121,8 +121,8 @@ factor (AEF) analysis, and generation of the final comparison plot:
 
 **[Wastewater MinKNOW playback and AEF reproduction](reproducibility/wastewater_playback/README.md)**
 
-The source FAST5 and associated experiment bundle are awaiting data-owner
-approval. Until the guide's placeholders are replaced with an approved URL,
+The source FAST5 and associated experiment bundle are being prepared for
+release. Until the guide's placeholders are replaced with a stable URL,
 licence, version, and checksums, the public workflow is documented but cannot
 be executed end to end.
 

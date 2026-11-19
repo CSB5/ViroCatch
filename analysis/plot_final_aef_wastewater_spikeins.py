@@ -29,7 +29,15 @@ OUTPUT_NAME = "final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch"
 
 def parser() -> argparse.ArgumentParser:
     result = argparse.ArgumentParser(description=__doc__)
-    result.add_argument("--metadata", type=Path, required=True)
+    result.add_argument(
+        "--metadata",
+        type=Path,
+        help=(
+            "Optional local spreadsheet for sample-name/copy-count annotations "
+            "and wastewater checks. Not needed for AEF values or figure labels; "
+            "omit for public reproduction."
+        ),
+    )
     result.add_argument(
         "--sample-spec",
         type=Path,
@@ -145,7 +153,7 @@ def read_metadata(
 def read_comparison(
     path: Path,
     context: str,
-    metadata: dict[str, dict[str, str]],
+    metadata: dict[str, dict[str, str]] | None,
     sample_specs: dict[str, dict[str, str]],
 ) -> list[dict[str, str | float]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
@@ -181,7 +189,9 @@ def read_comparison(
         target_contains = spec["target_contains"]
         if target_contains.lower() not in target.lower():
             raise ValueError(f"Target mismatch for {barcode}: {target!r}")
-        meta = metadata[barcode]
+        # The public sample spec supplies figure labels and target validation.
+        # Private spreadsheet annotations never determine AEF values or bars.
+        meta = metadata[barcode] if metadata is not None else {}
         for method, column in (
             ("minimap2", minimap_column),
             ("ViroCatch", virocatch_column),
@@ -191,9 +201,9 @@ def read_comparison(
                     "plot_group": spec["plot_group"],
                     "genome_context": context,
                     "spike_in_level": spec["spike_in_level"],
-                    "spike_in_copies": meta["spike_in_copies"],
+                    "spike_in_copies": meta.get("spike_in_copies", ""),
                     "barcode": barcode,
-                    "sample_name": meta["sample_name"],
+                    "sample_name": meta.get("sample_name", ""),
                     "target": target,
                     "method": method,
                     "final_aef_2h": float(source[column]),
@@ -453,7 +463,11 @@ def main() -> None:
     sample_specs, group_order, level_order = read_sample_specs(
         args.sample_spec.expanduser().resolve()
     )
-    metadata = read_metadata(args.metadata.expanduser().resolve(), sample_specs)
+    metadata = (
+        read_metadata(args.metadata.expanduser().resolve(), sample_specs)
+        if args.metadata is not None
+        else None
+    )
     rows = read_comparison(
         args.genomes_in.expanduser().resolve(),
         "genomes in",
