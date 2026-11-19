@@ -1,4 +1,4 @@
-# Reproduce the two-hour wastewater AEF figure
+# Wastewater playback and enrichment analysis
 
 This optional workflow compares minimap2-only adaptive sampling with ViroCatch
 for Enterovirus and Rhinovirus spike-ins at 0.01%, 0.05% and 0.1%, with their
