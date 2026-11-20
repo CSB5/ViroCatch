@@ -341,6 +341,55 @@ class FinalAefPlotTests(unittest.TestCase):
         finally:
             plotting.plt.close(figure)
 
+    def test_dividers_clear_tick_context_and_group_labels(self) -> None:
+        specs, groups, levels = plotting.read_sample_specs(self.spec)
+        for duration in (15, 120):
+            rows = []
+            for path, context in zip(self.summaries, plotting.CONTEXT_ORDER):
+                rows.extend(plotting.read_comparison(
+                    path, context, None, specs, duration_minutes=duration,
+                ))
+            for compact in (False, True):
+                with self.subTest(duration=duration, compact_panel=compact):
+                    with mock.patch.object(plotting.plt, "close"):
+                        plotting.draw_plot(
+                            rows, self.root / f"spacing_{duration}_{compact}", groups, levels,
+                            compact_panel=compact, duration_minutes=duration,
+                        )
+                        figure = plotting.plt.gcf()
+                    try:
+                        figure.canvas.draw()
+                        renderer = figure.canvas.get_renderer()
+                        axes = figure.axes[0]
+                        tick_bottom = min(
+                            label.get_window_extent(renderer).y0
+                            for label in axes.get_xticklabels()
+                        )
+                        context_labels = [
+                            label for label in axes.texts
+                            if label.get_text() in plotting.CONTEXT_ORDER
+                        ]
+                        group_labels = [
+                            label for label in axes.texts if label.get_text() in groups
+                        ]
+                        # Only hierarchy dividers use the blended data-x/axes-y transform.
+                        dividers = [line for line in axes.lines if not line.get_clip_on()]
+                        self.assertEqual(len(dividers), len(context_labels) + len(group_labels))
+                        context_lines = dividers[:len(context_labels)]
+                        group_lines = dividers[len(context_labels):]
+                        for line, label in zip(context_lines, context_labels):
+                            line_y = line.get_transform().transform(line.get_xydata())[0, 1]
+                            self.assertLess(line_y + 2, tick_bottom)
+                            self.assertLess(label.get_window_extent(renderer).y1 + 2, line_y)
+                        context_bottom = min(label.get_window_extent(renderer).y0 for label in context_labels)
+                        for line, label in zip(group_lines, group_labels):
+                            line_y = line.get_transform().transform(line.get_xydata())[0, 1]
+                            self.assertLess(line_y + 2, context_bottom)
+                            self.assertLess(label.get_window_extent(renderer).y1 + 2, line_y)
+                            self.assertGreater(label.get_window_extent(renderer).y0, 0)
+                    finally:
+                        plotting.plt.close(figure)
+
 
 if __name__ == "__main__":
     unittest.main()

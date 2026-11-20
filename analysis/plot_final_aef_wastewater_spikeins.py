@@ -521,7 +521,7 @@ def draw_plot(
     context_text_y = -0.100 if compact_panel else -0.115
     group_line_y = -0.145 if compact_panel else -0.175
     group_text_y = -0.175 if compact_panel else -0.215
-    ax.text(
+    spike_caption = ax.text(
         -0.075,
         spike_y,
         "Spike-in level:",
@@ -532,16 +532,18 @@ def draw_plot(
         color="0.45",
         clip_on=False,
     )
+    context_artists = []
+    group_artists = []
     for context, start, end in context_spans:
-        ax.plot(
+        line = ax.plot(
             [start - 0.34, end + 0.34],
             [context_line_y, context_line_y],
             transform=axis_transform,
             color="black",
             linewidth=0.6 if compact_panel else 1.2,
             clip_on=False,
-        )
-        ax.text(
+        )[0]
+        label = ax.text(
             (start + end) / 2,
             context_text_y,
             context,
@@ -550,16 +552,17 @@ def draw_plot(
             va="top",
             fontsize=6.5 if compact_panel else 14,
         )
+        context_artists.append((line, label))
     for group, start, end in group_spans:
-        ax.plot(
+        line = ax.plot(
             [start - 0.34, end + 0.34],
             [group_line_y, group_line_y],
             transform=axis_transform,
             color="black",
             linewidth=0.7 if compact_panel else 1.4,
             clip_on=False,
-        )
-        ax.text(
+        )[0]
+        label = ax.text(
             (start + end) / 2,
             group_text_y,
             group,
@@ -569,6 +572,7 @@ def draw_plot(
             fontsize=8 if compact_panel else 17,
             fontweight="bold",
         )
+        group_artists.append((line, label))
 
     if compact_panel:
         fig.subplots_adjust(
@@ -577,6 +581,36 @@ def draw_plot(
         )
     else:
         fig.subplots_adjust(left=0.08, right=0.985, top=0.88, bottom=0.28)
+
+    # Place each annotation row below the actual rendered text, rather than
+    # fixed axes fractions that can put a divider through the tick labels.
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    tick_boxes = [label.get_window_extent(renderer) for label in ax.get_xticklabels()]
+    tick_bottom = min(box.y0 for box in tick_boxes)
+    tick_top = max(box.y1 for box in tick_boxes)
+    gap = (3 if compact_panel else 5) * fig.dpi / 72
+
+    def axes_y(display_y: float) -> float:
+        return float(ax.transAxes.inverted().transform((0, display_y))[1])
+
+    spike_caption.set_y(axes_y((tick_bottom + tick_top) / 2))
+    context_line_y = axes_y(tick_bottom - gap)
+    context_text_y = axes_y(tick_bottom - 2 * gap)
+    for line, label in context_artists:
+        line.set_ydata([context_line_y, context_line_y])
+        label.set_y(context_text_y)
+
+    fig.canvas.draw()
+    context_bottom = min(
+        label.get_window_extent(renderer).y0 for _, label in context_artists
+    )
+    group_line_y = axes_y(context_bottom - gap)
+    group_text_y = axes_y(context_bottom - 2 * gap)
+    for line, label in group_artists:
+        line.set_ydata([group_line_y, group_line_y])
+        label.set_y(group_text_y)
+
     for suffix in (".png", ".svg", ".pdf"):
         options = {"dpi": 300} if suffix == ".png" else {}
         fig.savefig(output_stem.with_suffix(suffix), **options)

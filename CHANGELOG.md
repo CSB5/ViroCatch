@@ -5,6 +5,8 @@ changes are recorded here before a release is tagged.
 
 ## Unreleased
 
+- Spaced plot hierarchy dividers below rendered spike-in/context labels to
+  prevent overlap in both compact and standard layouts.
 - Added opt-in `--allow-missing-aef` plotting: unavailable estimates are marked
   N/A without bars and exported as blank values with explicit status; genuine
   zeros remain zero. Default plotting still requires complete AEF values.
