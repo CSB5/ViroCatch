@@ -5,6 +5,9 @@ changes are recorded here before a release is tagged.
 
 ## Unreleased
 
+- Added opt-in `--allow-missing-aef` plotting: unavailable estimates are marked
+  N/A without bars and exported as blank values with explicit status; genuine
+  zeros remain zero. Default plotting still requires complete AEF values.
 - Added duration-aware plotting filenames, labels and CSV metadata;
   retained the default two-hour filenames and table schema.
 - Focused the user documentation on final deployment and optional two-hour

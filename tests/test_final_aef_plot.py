@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import subprocess
 import sys
 import tempfile
@@ -182,16 +183,141 @@ class FinalAefPlotTests(unittest.TestCase):
                     plotting.positive_duration(value)
 
     def test_unavailable_short_run_aef_is_rejected_with_useful_explanation(self) -> None:
+        specs, _, _ = plotting.read_sample_specs(self.spec)
+        for missing in ("", "nan", "NaN", " NA "):
+            with self.subTest(missing=missing):
+                self.summaries[0].write_text(
+                    "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
+                    f"barcode1,Enterovirus_example,{missing},3\n"
+                    "barcode2,Rhinovirus_example,4,5\n"
+                )
+                # Arbitrary strings are invalid, rather than treated as missing.
+                message = "Invalid AEF" if missing.strip() == "NA" else "AEF is unavailable for barcode1"
+                with self.assertRaisesRegex(ValueError, message):
+                    plotting.read_comparison(
+                        self.summaries[0], "genomes in", None, specs, duration_minutes=15,
+                    )
+
+    def missing_rows(self):
+        specs, groups, levels = plotting.read_sample_specs(self.spec)
         self.summaries[0].write_text(
             "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
-            "barcode1,Enterovirus_example,nan,3\n"
+            "barcode1,Enterovirus_example,,NaN\n"
+            "barcode2,Rhinovirus_example,0,5\n"
+        )
+        rows = []
+        for path, context in zip(self.summaries, plotting.CONTEXT_ORDER):
+            rows.extend(plotting.read_comparison(
+                path, context, None, specs, duration_minutes=15, allow_missing_aef=True,
+            ))
+        return rows, groups, levels
+
+    def test_allow_missing_cli_exports_blank_status_and_preserves_zero(self) -> None:
+        self.missing_rows()
+        output = self.root / "missing"
+        self.run_plot(output, "--duration-minutes", "15", "--allow-missing-aef")
+        name = plotting.output_name_for_duration(15)
+        with (output / f"{name}_plot_data.csv").open(newline="") as handle:
+            rows = list(csv.DictReader(handle))
+        self.assertEqual(len(rows), 8)
+        missing = [row for row in rows if row["aef_status"] == "unavailable"]
+        self.assertEqual(len(missing), 2)
+        self.assertTrue(all(row["final_aef"] == "" for row in missing))
+        available = [row for row in rows if row["aef_status"] == "available"]
+        self.assertEqual(len(available), 6)
+        self.assertIn(0, [float(row["final_aef"]) for row in available])
+        for suffix in (".png", ".svg", ".pdf"):
+            self.assertGreater((output / f"{name}_compact_panel{suffix}").stat().st_size, 0)
+        svg = (output / f"{name}_compact_panel.svg").read_text()
+        self.assertIn("N/A: AEF unavailable (not zero).", svg)
+        self.assertIn("0.00", svg)
+
+    def test_missing_values_have_annotations_but_no_bars_in_both_layouts(self) -> None:
+        rows, groups, levels = self.missing_rows()
+        for compact in (False, True):
+            with self.subTest(compact_panel=compact):
+                with mock.patch.object(plotting.plt, "close"):
+                    plotting.draw_plot(
+                        rows, self.root / f"missing_{compact}", groups, levels,
+                        compact_panel=compact, duration_minutes=15,
+                    )
+                    figure = plotting.plt.gcf()
+                try:
+                    axes = figure.axes[0]
+                    labels = [text for text in axes.texts if isinstance(text, Annotation)]
+                    self.assertEqual(len(labels), 8)
+                    self.assertEqual(sum(label.get_text() == "N/A" for label in labels), 2)
+                    self.assertEqual(sum(label.get_text() == "0.00" for label in labels), 1)
+                    self.assertEqual(len(axes.patches), 6)
+                    self.assertEqual([text.get_text() for text in axes.get_legend().get_texts()], plotting.METHOD_ORDER)
+                finally:
+                    plotting.plt.close(figure)
+
+    def test_all_missing_and_all_zero_values_have_valid_axes(self) -> None:
+        rows, groups, levels = self.missing_rows()
+        for all_missing in (False, True):
+            for compact in (False, True):
+                with self.subTest(all_missing=all_missing, compact_panel=compact):
+                    values = [{**row, "final_aef": math.nan if all_missing else 0.0} for row in rows]
+                    with mock.patch.object(plotting.plt, "close"):
+                        plotting.draw_plot(
+                            values, self.root / f"empty_{all_missing}_{compact}", groups, levels,
+                            compact_panel=compact, duration_minutes=15,
+                        )
+                        figure = plotting.plt.gcf()
+                    try:
+                        axes = figure.axes[0]
+                        self.assertGreater(axes.get_ylim()[1], 0)
+                        self.assertEqual(len(axes.patches), 0 if all_missing else 8)
+                        self.assertEqual(len(axes.get_legend().get_texts()), 2)
+                    finally:
+                        plotting.plt.close(figure)
+
+    def test_allow_missing_does_not_hide_invalid_numbers_or_structural_errors(self) -> None:
+        specs, _, _ = plotting.read_sample_specs(self.spec)
+        for bad in ("oops", "inf", "-inf"):
+            with self.subTest(value=bad):
+                self.summaries[0].write_text(
+                    "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
+                    f"barcode1,Enterovirus_example,{bad},3\n"
+                    "barcode2,Rhinovirus_example,4,5\n"
+                )
+                with self.assertRaisesRegex(ValueError, "Invalid AEF|Infinite AEF"):
+                    plotting.read_comparison(
+                        self.summaries[0], "genomes in", None, specs, allow_missing_aef=True,
+                    )
+        self.summaries[0].write_text(
+            "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
+            "barcode1,Enterovirus_example,2\n"
             "barcode2,Rhinovirus_example,4,5\n"
         )
-        specs, _, _ = plotting.read_sample_specs(self.spec)
-        with self.assertRaisesRegex(ValueError, "short validation run may need more data"):
-            plotting.read_comparison(
-                self.summaries[0], "genomes in", None, specs, duration_minutes=15,
-            )
+        with self.assertRaisesRegex(ValueError, "Missing CSV field"):
+            plotting.read_comparison(self.summaries[0], "genomes in", None, specs, allow_missing_aef=True)
+        for invalid in ("missing barcode", "wrong target"):
+            with self.subTest(invalid=invalid):
+                self.summaries[0].write_text(
+                    "barcode,target,Minimap-only AEF,ViroCatch AEF\n"
+                    "barcode1,Wrong_target,2,3\n"
+                )
+                with self.assertRaises(ValueError):
+                    plotting.read_comparison(
+                        self.summaries[0], "genomes in", None,
+                        specs if invalid == "missing barcode" else {"barcode1": specs["barcode1"]},
+                        allow_missing_aef=True,
+                    )
+
+    def test_complete_two_hour_plot_is_identical_with_optional_mode(self) -> None:
+        default = self.root / "default_complete"
+        optional = self.root / "optional_complete"
+        self.run_plot(default)
+        self.run_plot(optional, "--allow-missing-aef")
+        default_rows = self.read_plot_rows(default)
+        optional_rows = self.read_plot_rows(optional)
+        self.assertNotIn("aef_status", default_rows[0])
+        self.assertTrue(all(row.pop("aef_status") == "available" for row in optional_rows))
+        self.assertEqual(default_rows, optional_rows)
+        filename = f"{plotting.OUTPUT_NAME}_compact_panel.png"
+        self.assertEqual((default / filename).read_bytes(), (optional / filename).read_bytes())
 
     def test_short_compact_legend_does_not_cover_bar_labels(self) -> None:
         specs, groups, levels = plotting.read_sample_specs(self.spec)

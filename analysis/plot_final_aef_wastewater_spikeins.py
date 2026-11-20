@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -18,6 +19,7 @@ matplotlib.rcParams.update(
     }
 )
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 
 from _cli import run_cli
 
@@ -80,6 +82,15 @@ def parser() -> argparse.ArgumentParser:
             "Nominal duration of the supplied end-of-run comparison summaries "
             "(default: 120). Controls labels, filenames and exported duration metadata; "
             "does NOT truncate a longer run or extract a time point."
+        ),
+    )
+    result.add_argument(
+        "--allow-missing-aef",
+        action="store_true",
+        help=(
+            "Show blank/NaN AEF as N/A without drawing a bar; export a blank "
+            "value and an aef_status column. Zero remains 0.00. By default, "
+            "unavailable AEF is an error. Does not change AEF calculations."
         ),
     )
     result.add_argument(
@@ -188,6 +199,7 @@ def read_comparison(
     metadata: dict[str, dict[str, str]] | None,
     sample_specs: dict[str, dict[str, str]],
     duration_minutes: float = 120.0,
+    allow_missing_aef: bool = False,
 ) -> list[dict[str, str | float]]:
     with path.open(newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
@@ -229,12 +241,26 @@ def read_comparison(
             ("minimap2", minimap_column),
             ("ViroCatch", virocatch_column),
         ):
-            value = float(source[column])
-            if not math.isfinite(value):
+            raw = source[column]
+            if raw is None:
+                raise ValueError(f"Missing CSV field for {barcode}, {context}, {method} in {path}")
+            try:
+                value = float(raw) if raw.strip() else math.nan
+            except ValueError as exc:
+                raise ValueError(
+                    f"Invalid AEF {raw!r} for {barcode}, {context}, {method} in {path}"
+                ) from exc
+            if math.isinf(value):
+                raise ValueError(
+                    f"Infinite AEF for {barcode}, {context}, {method} in {path}; "
+                    "inspect the source analysis."
+                )
+            if math.isnan(value) and not allow_missing_aef:
                 raise ValueError(
                     f"AEF is unavailable for {barcode}, {context}, {method}. "
                     "Inspect adaptive/control read counts and pseudocount flags; "
-                    "a short validation run may need more data."
+                    "a short validation run may need more data. "
+                    "Use --allow-missing-aef to explicitly mark unavailable values as N/A."
                 )
             output.append(
                 {
@@ -252,6 +278,8 @@ def read_comparison(
             )
             if duration_minutes != 120:
                 output[-1]["duration_minutes"] = duration_minutes
+            if allow_missing_aef:
+                output[-1]["aef_status"] = "unavailable" if math.isnan(value) else "available"
     return output
 
 
@@ -287,10 +315,17 @@ def write_plot_data(
     ]
     if duration_minutes != 120:
         fields.insert(fields.index("final_aef"), "duration_minutes")
+    if any("aef_status" in row for row in rows):
+        fields.append("aef_status")
     with output.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
-        writer.writerows(rows)
+        for row in rows:
+            exported = dict(row)
+            value_column = aef_value_column(duration_minutes)
+            if math.isnan(float(row[value_column])):
+                exported[value_column] = ""
+            writer.writerow(exported)
 
 
 def draw_plot(
@@ -313,6 +348,7 @@ def draw_plot(
         ): float(row[value_column])
         for row in rows
     }
+    has_missing = any(math.isnan(value) for value in values.values())
 
     fig, ax = plt.subplots(
         figsize=(5.63, 2.89) if compact_panel else (14.5, 6.4)
@@ -347,6 +383,15 @@ def draw_plot(
                 for method_index, method in enumerate(METHOD_ORDER):
                     x_value = center + (method_index - 0.5) * bar_width
                     value = values[(group, context, level, method)]
+                    if math.isnan(value):
+                        ax.annotate(
+                            "N/A", (x_value, 0),
+                            xytext=(0, 2 if compact_panel else 4),
+                            textcoords="offset points", ha="center", va="bottom",
+                            fontsize=4 if compact_panel else 9,
+                            annotation_clip=False,
+                        )
+                        continue
                     ax.bar(
                         x_value,
                         value,
@@ -382,8 +427,25 @@ def draw_plot(
         if group_index < len(group_order) - 1:
             cursor += group_gap
 
-    max_value = max(float(row[value_column]) for row in rows)
-    ax.set_ylim(0, max_value * 1.17)
+    max_value = max((value for value in values.values() if math.isfinite(value)), default=0)
+    ax.set_ylim(0, max_value * 1.17 if max_value > 0 else 1.17)
+    legend_options = {}
+    if has_missing:
+        # Reserve missing edge positions and retain both legend entries even
+        # when a method has no finite values (no fake zero-height bars).
+        left = tick_positions[0] - bar_width
+        right = tick_positions[-1] + bar_width
+        padding = (right - left) * 0.05
+        ax.set_xlim(left - padding, right + padding)
+        legend_options["handles"] = [
+            Patch(facecolor=COLORS[method], alpha=0.88 if compact_panel else 1.0, label=method)
+            for method in METHOD_ORDER
+        ]
+        fig.text(
+            0.075 if compact_panel else 0.08, 0.02,
+            "N/A: AEF unavailable (not zero).",
+            fontsize=5 if compact_panel else 9, color="0.4",
+        )
     if not compact_panel:
         ax.set_ylabel(f"Final AEF ({tag})", fontsize=16, fontweight="bold")
     elif duration_minutes != 120:
@@ -431,6 +493,7 @@ def draw_plot(
             handlelength=1.8,
             handletextpad=0.6,
             **short_legend,
+            **legend_options,
         )
         legend.get_frame().set_linewidth(0.6)
     else:
@@ -449,6 +512,7 @@ def draw_plot(
             facecolor="white",
             framealpha=1.0,
             fontsize=14,
+            **legend_options,
         )
 
     axis_transform = ax.get_xaxis_transform()
@@ -536,6 +600,7 @@ def main() -> None:
         metadata,
         sample_specs,
         duration_minutes=args.duration_minutes,
+        allow_missing_aef=args.allow_missing_aef,
     )
     rows.extend(
         read_comparison(
@@ -544,9 +609,17 @@ def main() -> None:
             metadata,
             sample_specs,
             duration_minutes=args.duration_minutes,
+            allow_missing_aef=args.allow_missing_aef,
         )
     )
     sort_rows(rows, group_order, level_order)
+    missing_count = sum(math.isnan(float(row[aef_value_column(args.duration_minutes)])) for row in rows)
+    if missing_count:
+        print(
+            f"Warning: {missing_count} of {len(rows)} AEF values are unavailable; "
+            "marked N/A without bars and exported as blank values with aef_status=unavailable.",
+            file=sys.stderr,
+        )
     output_dir.mkdir(parents=True, exist_ok=True)
     output_name = output_name_for_duration(args.duration_minutes)
     data_name = output_name

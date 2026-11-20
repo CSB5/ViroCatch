@@ -301,6 +301,11 @@ bars, plus `final_aef_2h_wastewater_spikeins_minimap2_vs_virocatch_plot_data.csv
 containing 24 rows (six samples × two methods × two target contexts).
 No sample spreadsheet argument is needed.
 
+By default, unavailable AEF values stop plotting. To display incomplete results,
+add `--allow-missing-aef`: missing estimates appear as `N/A` without bars, and
+the plot-data CSV retains blank values with an `aef_status` column. Genuine
+zero AEF remains `0.00`; this option does not change analysis or pseudocount filtering.
+
 Each individual analysis and comparison also writes a JSON manifest. Retain
 these, the input checksums and an environment record:
 
