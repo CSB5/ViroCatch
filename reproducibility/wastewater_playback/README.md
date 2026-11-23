@@ -19,8 +19,8 @@ conda activate virocatch
 export PYTHONNOUSERSITE=1
 python -m pip install -e ".[analysis]"
 REPO_ROOT="$PWD"
-RUNS_DIR="$REPO_ROOT/runs/wastewater_playback"
-OUTPUTS_DIR="$REPO_ROOT/runs/manuscript_playback_analysis"
+RUNS_DIR="$REPO_ROOT/runs/wastewater_playback_runs"
+OUTPUTS_DIR="$REPO_ROOT/runs/wastewater_playback_analysis"
 set -euo pipefail
 ```
 
@@ -43,7 +43,7 @@ test ! -e "$DATA_ROOT"
 mkdir -p "$DATA_ROOT/playback"
 tar -xzf "$DOWNLOADS_DIR/virocatch-wastewater-playback-assets-v1.0.0.tar.gz" \
   -C "$DATA_ROOT"
-cp --reflink=auto "$DOWNLOADS_DIR/source.fast5" "$DATA_ROOT/playback/source.fast5"
+mv -n "$DOWNLOADS_DIR/source.fast5" "$DATA_ROOT/playback/source.fast5"
 (cd "$DATA_ROOT" && sha256sum -c checksums.sha256)
 ```
 
@@ -64,7 +64,6 @@ The installed layout is:
 
 Keep each historical model/index/threshold set together. Use the source commit
 in the manifest; reinstall the package and Readfish patch if you switch revisions.
-Downloaded and installed FAST5 copies may both consume disk space.
 
 The FAST5 contains the full experiment. `sample_selection.csv` selects the six
 wastewater samples for the figure; it does not filter raw signal. No original
@@ -72,53 +71,167 @@ sample spreadsheet or historical run outputs are required.
 
 ## 3. Run four independent two-hour playbacks
 
-Use the simulated MinION position `MS00000` in MinKNOW. If none exists, use
-ONT's simulator setup (the Linux installation provides
-`/opt/ont/minknow/bin/add_simulated_minion.sh`). Ensure the MinKNOW service
-can read the FAST5 and traverse its parent directories.
+Complete steps 3.1–3.4 from checkout root, in the same Bash shell with the
+`virocatch` environment active. Do not start a playback until every check passes.
 
-In the MinKNOW UI, select the simulated position and Start Sequencing. Choose
-the bulk FAST5 in the advanced playback/simulation settings. For **each** of
-the four conditions, start a new run with these settings:
-
-| Setting | Value |
-| --- | --- |
-| Flow cell / sequencing kit | `FLO-MIN114` / `SQK-RPB114-24` |
-| Run duration / playback mode | 2 hours / `LOOP` |
-| Channels / sample rate / read break | 512 / 5000 Hz / 0.8 seconds |
-| Basecalling | Enabled; `dna_r10.4.1_e8.2_400bps_fast@v5.2.0` |
-| Barcoding kit / split FASTQ by barcode | `SQK-RPB114-24` / enabled |
-| Trim barcodes / require both ends | Disabled / disabled |
-| Minimum Q score / FASTQ batch duration | 8 / 3600 seconds |
-| Sequencing summary / FASTQ pass and fail | Enabled / enabled, gzip compressed |
-| POD5 / BAM / new bulk-signal output | Disabled / disabled / disabled |
-| Mux scan period / pore reserve / poly(A) estimation | 1.5 hours / disabled / disabled |
-
-The TOMLs assign 256 adaptive and 256 control channels. Use the full truth
-reference for every condition, including when the online targets are excluded.
-From checkout root, check Dorado and the four configurations:
+### 3.1. Check MinKNOW and Dorado
 
 ```bash
 bash scripts/check_minknow_dorado.sh
+```
+
+If it reports a Dorado socket-access permission error, run the scoped fix and
+repeat the check:
+
+```bash
+bash scripts/check_minknow_dorado.sh --fix-permissions
+bash scripts/check_minknow_dorado.sh
+```
+
+For other errors, follow the helper's diagnostics first. Missing group membership
+requires logging out and back in after adding the user to the `minknow` group;
+inactive services must be restored before continuing. If the socket differs,
+update all four TOML caller addresses and set `DORADO_SOCKET_PATH` for the helper.
+Proceed only after it prints `MinKNOW/Dorado preflight passed`.
+
+### 3.2. Validate all four Readfish configurations
+
+```bash
 for condition in minimap_targets_in virocatch_targets_in minimap_targets_out virocatch_targets_out; do
   readfish validate "$DATA_ROOT/configs/$condition.toml"
 done
 ```
 
-If the socket differs, update all four TOML caller addresses and set
-`DORADO_SOCKET_PATH` for the preflight helper. Follow its permission diagnostics.
+All four must load their caller and aligner successfully. The TOMLs assign
+256 adaptive and 256 control channels. Keep the historical model/index/threshold
+pairs unchanged, and use the full truth reference for analysis of every condition,
+including when the online targets are excluded.
 
-| Condition | Method | Online targets |
+### 3.3. Create writable MinKNOW output folders
+
+The Linux commands below assume the MinKNOW service runs as user/group
+`minknow` and require sudo. Confirm the service account first:
+
+```bash
+systemctl show minknow.service -p User -p Group
+```
+
+If it reports a different user/group, substitute those in the commands below.
+Create a separate output folder for each run, grant the service group access
+only to those folders, and check access as the service user:
+
+```bash
+for condition in minimap_targets_in virocatch_targets_in minimap_targets_out virocatch_targets_out; do
+  PLAYBACK_OUTPUT="$RUNS_DIR/$condition/playback_outputs"
+  mkdir -p "$PLAYBACK_OUTPUT"
+  sudo chgrp minknow "$PLAYBACK_OUTPUT"
+  sudo chmod 2775 "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -r "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -w "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -x "$PLAYBACK_OUTPUT"
+  printf '%s output: %s\n' "$condition" "$PLAYBACK_OUTPUT"
+done
+```
+
+Save the printed absolute paths for the MinKNOW file-location fields. If any
+access check fails, stop and check parent-directory traversal permissions;
+do not make the whole checkout world-writable.
+
+### 3.4. Make the bundle FAST5 visible and check read access
+
+Use the **verified `source.fast5` installed in section 2**, at
+`$DATA_ROOT/playback/source.fast5`. Its `.virocatch-assets` parent is hidden,
+so expose the same file through a visible hardlink for the MinKNOW file browser:
+
+```bash
+PLAYBACK_FAST5="$REPO_ROOT/playback_input/source.fast5"
+mkdir -p "$REPO_ROOT/playback_input"
+ln "$DATA_ROOT/playback/source.fast5" "$PLAYBACK_FAST5"
+sudo -u minknow test -r "$PLAYBACK_FAST5"
+printf 'Simulated playback FAST5: %s\n' "$PLAYBACK_FAST5"
+```
+
+The hardlink uses no additional FAST5 data space. Do not modify either path.
+If the destination already exists, stop and verify it rather than overwriting it.
+If the read-access check fails, inspect the path with `namei -l "$PLAYBACK_FAST5"`
+and grant the service traversal/read access only where required. Do not continue
+until MinKNOW can read the file.
+
+### 3.5. Configure each run in the MinKNOW UI
+
+Only continue once Dorado preflight, all four config validations, all output-folder
+access checks and the FAST5 read-access check have passed.
+
+Use the simulated MinION position `MS00000`. If none exists, use ONT's simulator
+setup (the Linux installation provides `/opt/ont/minknow/bin/add_simulated_minion.sh`),
+then repeat the preflight checks. The simulator/playback configuration must use
+512 channels, a 5000 Hz sample rate, a 0.8-second read break and `LOOP` playback.
+
+Select the simulated position and **Start Sequencing**. Configure **one condition
+at a time**, in the following UI order.
+
+**Experiment name and sample ID**
+
+For each new run, enter both identifiers exactly as shown, and use its matching
+output folder later in the setup:
+
+| Experiment name | Sample ID | MinKNOW file location |
 | --- | --- | --- |
-| `minimap_targets_in` | minimap2 only | Included |
-| `virocatch_targets_in` | ViroCatch | Included |
-| `minimap_targets_out` | minimap2 only | Excluded |
-| `virocatch_targets_out` | ViroCatch | Excluded |
+| `minimap_targets_in` | `minimap_targets_in` | `$RUNS_DIR/minimap_targets_in/playback_outputs` |
+| `virocatch_targets_in` | `virocatch_targets_in` | `$RUNS_DIR/virocatch_targets_in/playback_outputs` |
+| `minimap_targets_out` | `minimap_targets_out` | `$RUNS_DIR/minimap_targets_out/playback_outputs` |
+| `virocatch_targets_out` | `virocatch_targets_out` | `$RUNS_DIR/virocatch_targets_out/playback_outputs` |
 
-Run each condition **separately**, starting a new two-hour MinKNOW run each time.
-Set its MinKNOW output directory to `$RUNS_DIR/<condition>/playback_outputs`
-using the resolved absolute path—the UI does not expand shell variables.
-Wait for **Sequencing**, then promptly start the matching Readfish command:
+The `minimap_*` runs use minimap2 only; `virocatch_*` runs use ViroCatch.
+`targets_in` includes the spike-in genomes in the online index/model;
+`targets_out` excludes them. In the UI, paste the **absolute paths printed above**:
+MinKNOW does not expand `$RUNS_DIR`, `$REPO_ROOT` or `$PLAYBACK_FAST5`.
+
+**Flow cell and sequencing kit**
+
+| Setting | Selection |
+| --- | --- |
+| Flow cell type | `FLO-MIN114` |
+| Sequencing kit | Rapid PCR Barcoding Kit (`SQK-RPB114-24`) |
+
+**Final settings page**
+
+| Section | Setting | Selection |
+| --- | --- | --- |
+| Basecalling | Basecalling | **On** |
+| Basecalling | Model | **Fast – v5.2.0 – 400bps** (`dna_r10.4.1_e8.2_400bps_fast@v5.2.0`) |
+| Basecalling | Modified bases | Off |
+| Barcoding | Barcoding | **On**; kit `SQK-RPB114-24` |
+| Barcoding | Trim | Off |
+| Barcoding | Barcode both ends | Off |
+| Barcoding | Selected barcodes | All |
+| Alignment | Alignment | Off |
+| Adaptive sampling | MinKNOW adaptive sampling | **Off**; Readfish controls adaptive sampling separately |
+| Advanced sequencing options | Simulated playback | Paste the absolute **Simulated playback FAST5** path printed in step 3.4 |
+| Advanced sequencing options | Playback mode | `LOOP` |
+| Advanced sequencing options | Mux scan period | 1.5 hours |
+| Advanced sequencing options | Pore reserve | Off |
+| Advanced sequencing options | Poly(A) estimation | Off |
+| Data targets → Conditions | Run limit | Stop run when sequencing reaches **2 hours** |
+| Output → File output options | File location | Paste the absolute output path for the current condition from step 3.3 |
+| Output | Data format | FASTQ |
+| Output | Output frequency | Hourly (3600 seconds) |
+| Output | FASTQ compression | On |
+| Output | Barcode splitting | On |
+| Output | Raw reads | Off (no POD5/FAST5 output) |
+| Output | BAM / new bulk-signal output | Off / off |
+| Output | Sequencing summary / FASTQ pass and fail | Enabled / retain both |
+| Filtering | Min Q score | **8** |
+
+Before starting each run, verify **Fast**, not HAC, and **Min Q score 8**, not 9.
+These settings determine the FASTQs used for post-hoc truth mapping; the Readfish
+TOML does not set MinKNOW's FASTQ basecalling model.
+
+### 3.6. Start the matching Readfish command
+
+Start the configured two-hour MinKNOW playback. Wait for **Sequencing**, then
+promptly run **only the command for that condition** below from checkout root
+with the `virocatch` environment active. Start a new MinKNOW run for each condition.
 
 ```bash
 # minimap2, targets included
@@ -181,6 +294,19 @@ PY
 mapfile -t ANALYSIS_GROUPS <<< "$ANALYSIS_GROUPS_TEXT"
 ANALYSIS_GROUP_1="${ANALYSIS_GROUPS[0]}"
 ANALYSIS_GROUP_2="${ANALYSIS_GROUPS[1]}"
+```
+
+Display the loaded analysis groups:
+
+```bash
+printf '%s\n' "$ANALYSIS_GROUP_1" "$ANALYSIS_GROUP_2"
+```
+
+Expected output:
+
+```text
+Enterovirus_68__contig001=barcode10,barcode11,barcode12,barcode13,barcode14,barcode15
+Rhinovirus_89__contig001=barcode16,barcode17,barcode18,barcode19,barcode20,barcode21
 ```
 
 Run these analyses after all playbacks finish. Each playback directory must
