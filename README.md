@@ -133,9 +133,7 @@ configs/
 
 The repository contains clearly labelled templates, not runnable ViroCatch
 deployment TOMLs. Never carry threshold values from one checkpoint to another.
-After installing the published release, verify the complete matched set with
-`(cd assets && sha256sum -c checksums.sha256)`. See
-[`assets/README.md`](assets/README.md) for the current release status.
+See [`assets/README.md`](assets/README.md) for the current release status.
 Extract the deployment archive at checkout root so `assets/` and `configs/`
 are siblings. Use the source commit specified by its `release_manifest.yaml`.
 The final deployment and wastewater reproduction are separate matched bundles;
@@ -209,8 +207,10 @@ to whichever MinKNOW protocol is active, including a live experiment.
 
 ## Outputs and downstream analysis
 
-MinKNOW saves completed-read FASTQs and sequencing summaries in the output
-directory selected in its UI. Readfish logs and decision TSVs are saved under
+ViroCatch enriches human-viral reads during sequencing. MinKNOW writes the
+resulting reads to FASTQ files in the output directory selected in its UI,
+alongside sequencing summaries; the FASTQs are not a virus-only read set.
+Readfish logs and decision TSVs are saved under
 `$OUTPUT_ROOT/readfish_outputs/`; inspect the log for errors and normal completion.
 
 Use the completed MinKNOW FASTQs for downstream mapping or taxonomic analysis
