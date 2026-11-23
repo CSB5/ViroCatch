@@ -124,17 +124,17 @@ do not substitute the final model/index into the historical experiment.
 
 ## Validate and run
 
-After installing a matched deployment release, first validate its ViroCatch
-configuration without Dorado:
+After installing a matched deployment release, complete the following checks
+from checkout root with the `virocatch` environment active, **before starting
+playback or live sequencing**. First validate the configuration without Dorado:
 
 ```bash
 bash scripts/validate_readfish_virocatch_no_dorado.sh \
   configs/readfish_virocatch_hybrid_control_no_dorado.toml
 ```
 
-On the MinKNOW workstation, start a playback or live sequencing protocol and
-wait until its status is `Sequencing`. Then check Dorado and validate the full
-configuration:
+Next, ensure the MinKNOW and Dorado services are running on the MinKNOW
+workstation, but do not start a sequencing protocol yet. Check Dorado:
 
 ```bash
 bash scripts/check_minknow_dorado.sh
@@ -158,8 +158,10 @@ bash scripts/validate_readfish_virocatch.sh \
   configs/readfish_virocatch_hybrid_control.toml
 ```
 
-Run ViroCatch against the active MinKNOW position (the default simulated
-position is `MS00000`):
+Only after both configuration validations and the Dorado preflight pass,
+start the playback or live sequencing protocol in MinKNOW. Wait until its
+status is `Sequencing`, then promptly run ViroCatch against the active position
+(the default simulated position is `MS00000`):
 
 ```bash
 RUN_NAME=virocatch_run \
@@ -168,7 +170,11 @@ TOML="$PWD/configs/readfish_virocatch_hybrid_control.toml" \
 bash scripts/run_readfish_playback.sh virocatch
 ```
 
-To run the included minimap2-only comparison configuration:
+To run the included minimap2-only comparison configuration, first finish the
+ViroCatch run and ensure its Readfish process has stopped. Start a **new,
+separate MinKNOW run with a different output directory**; do not attach this
+comparison to the same run or run both Readfish processes simultaneously.
+Once the new run shows `Sequencing`, run:
 
 ```bash
 RUN_NAME=minimap_run \
