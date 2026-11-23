@@ -207,8 +207,8 @@ to whichever MinKNOW protocol is active, including a live experiment.
 
 ## Outputs and downstream analysis
 
-ViroCatch enriches human-viral reads during sequencing. MinKNOW writes the
-resulting reads to FASTQ files in the output directory selected in its UI,
+ViroCatch enriches reads from human-infecting viruses during sequencing. MinKNOW
+writes the resulting reads to FASTQ files in the output directory selected in its UI,
 alongside sequencing summaries; the FASTQs are not a virus-only read set.
 Readfish logs and decision TSVs are saved under
 `$OUTPUT_ROOT/readfish_outputs/`; inspect the log for errors and normal completion.
