@@ -74,6 +74,7 @@ _ = x @ x
 torch.cuda.synchronize()
 print(torch.__version__, torch.version.cuda, torch.cuda.get_device_name(0))
 PY
+bash scripts/validate_all.sh
 ```
 
 The GPU check intentionally fails on a CPU-only machine. Use that machine only
@@ -137,6 +138,22 @@ configuration:
 
 ```bash
 bash scripts/check_minknow_dorado.sh
+```
+
+If the check reports a Dorado socket-access permission error, run the scoped
+fix and repeat the check:
+
+```bash
+bash scripts/check_minknow_dorado.sh --fix-permissions
+bash scripts/check_minknow_dorado.sh
+```
+
+For other errors, follow the helper's diagnostics. Group-membership changes
+require logging out and back in; inactive services must be restored first.
+Proceed only after it prints `MinKNOW/Dorado preflight passed`, then validate
+the full configuration:
+
+```bash
 bash scripts/validate_readfish_virocatch.sh \
   configs/readfish_virocatch_hybrid_control.toml
 ```
@@ -224,12 +241,6 @@ python -c "import viral_poc; print('package: OK')"
 ```
 
 ## Development and licensing
-
-Run the repository checks with:
-
-```bash
-bash scripts/validate_all.sh
-```
 
 ViroCatch is maintained by CSB5. Report problems through
 [GitHub Issues](https://github.com/CSB5/ViroCatch/issues). Contribution guidance
