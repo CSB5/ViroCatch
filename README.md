@@ -143,7 +143,9 @@ do not substitute the final model/index into the historical experiment.
 
 After installing a matched deployment release, complete the following checks
 from checkout root with the `virocatch` environment active, **before starting
-playback or live sequencing**. First validate the configuration without Dorado:
+playback or live sequencing**. The supplied MinION configuration uses **256
+adaptive and 256 control channels**.
+First validate the configuration without Dorado:
 
 ```bash
 bash scripts/validate_readfish_virocatch_no_dorado.sh \
@@ -154,7 +156,9 @@ Next, ensure the MinKNOW and Dorado services are running on the MinKNOW
 workstation, but do not start a sequencing protocol yet. Check Dorado:
 
 ```bash
-bash scripts/check_minknow_dorado.sh
+if ! bash scripts/check_minknow_dorado.sh; then
+  echo "Stop here: resolve the reported errors, then rerun this check."
+fi
 ```
 
 If the check reports a Dorado socket-access permission error, run the scoped
@@ -175,10 +179,34 @@ bash scripts/validate_readfish_virocatch.sh \
   configs/readfish_virocatch_hybrid_control.toml
 ```
 
-Only after both configuration validations and the Dorado preflight pass,
-start the playback or live sequencing protocol in MinKNOW. Wait until its
-status is `Sequencing`, then promptly run ViroCatch against the active position
-(the default simulated position is `MS00000`):
+Prepare separate MinKNOW output folders. Check the service account with
+`systemctl show minknow.service -p User -p Group`; these commands assume user/group
+`minknow` (substitute if different). All parent directories must be traversable.
+
+```bash
+for run_name in virocatch_run minimap_run; do
+  PLAYBACK_OUTPUT="$PWD/runs/$run_name/playback_outputs"
+  mkdir -p "$PLAYBACK_OUTPUT"
+  sudo chgrp minknow "$PLAYBACK_OUTPUT"
+  sudo chmod 2775 "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -r "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -w "$PLAYBACK_OUTPUT"
+  sudo -u minknow test -x "$PLAYBACK_OUTPUT"
+  printf '%s MinKNOW output: %s\n' "$run_name" "$PLAYBACK_OUTPUT"
+done
+```
+
+Only after the checks pass, configure MinKNOW: use experiment name/sample ID
+`virocatch_run`, enable FASTQ output, select its printed output folder and set
+MinKNOW's native **adaptive sampling Off** (Readfish controls it). For playback,
+the service must also be able to read the chosen FAST5. Use position `MS00000`
+for simulation; for live sequencing, replace it below with your actual position.
+
+```bash
+export DEVICE=MS00000
+```
+
+Start the MinKNOW protocol, wait for `Sequencing`, then promptly run:
 
 ```bash
 RUN_NAME=virocatch_run \
@@ -188,10 +216,17 @@ bash scripts/run_readfish_playback.sh virocatch
 ```
 
 To run the included minimap2-only comparison configuration, first finish the
-ViroCatch run and ensure its Readfish process has stopped. Start a **new,
-separate MinKNOW run with a different output directory**; do not attach this
-comparison to the same run or run both Readfish processes simultaneously.
-Once the new run shows `Sequencing`, run:
+ViroCatch run and ensure its Readfish process has stopped. Repeat the Dorado
+preflight above, then validate the comparison config **before starting a new run**:
+
+```bash
+readfish validate configs/readfish_minimap_control.toml
+```
+
+Start a **new, separate MinKNOW run**, using experiment name/sample ID
+`minimap_run` and its printed output folder, with native adaptive sampling Off.
+Do not run both Readfish processes simultaneously. Once the new run shows
+`Sequencing`, run:
 
 ```bash
 RUN_NAME=minimap_run \
@@ -212,6 +247,12 @@ writes the resulting reads to FASTQ files in the output directory selected in it
 alongside sequencing summaries; the FASTQs are not a virus-only read set.
 Readfish logs and decision TSVs are saved under
 `$OUTPUT_ROOT/readfish_outputs/`; inspect the log for errors and normal completion.
+
+```text
+runs/<run_name>/
+├── playback_outputs/   # MinKNOW output location selected in its UI
+└── readfish_outputs/   # Created by the Readfish helper
+```
 
 Use the completed MinKNOW FASTQs for downstream mapping or taxonomic analysis
 appropriate to your experiment. Readfish debug outputs contain chunks, not

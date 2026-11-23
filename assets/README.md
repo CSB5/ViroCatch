@@ -47,6 +47,10 @@ verify the actual archive's SHA-256 against the published download manifest,
 then verify the installed per-file manifest above. Archive names/versions
 remain provisional until release.
 
+Each public bundle must pin its compatible source commit and link to that
+revision's guide. Refresh draft paths, source pins and checksums together before
+publication; frozen private test packages retain their original revisions.
+
 The separate wastewater bundle belongs under
 `.virocatch-assets/wastewater-playback-v1/` and contains different historical
 models, indexes and thresholds. It neither requires nor replaces these main

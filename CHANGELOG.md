@@ -5,6 +5,11 @@ changes are recorded here before a release is tagged.
 
 ## Unreleased
 
+- Clarified MinKNOW output permissions, the adaptive/control split and live
+  position selection; added minimap-only preflight validation and safe recovery
+  from expected Dorado preflight errors.
+- Environment capture accepts a bundle-specific checksum manifest and warns
+  when checksum or NVIDIA status capture fails.
 - Spaced plot hierarchy dividers below rendered spike-in/context labels to
   prevent overlap in both compact and standard layouts.
 - Added opt-in `--allow-missing-aef` plotting: unavailable estimates are marked

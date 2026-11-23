@@ -91,6 +91,32 @@ class ReleaseInstructionTests(unittest.TestCase):
         ):
             self.assertIn(required, document)
 
+    def test_preflight_failure_preserves_shell_for_documented_recovery(self) -> None:
+        for relative in ("README.md", "reproducibility/wastewater_playback/README.md"):
+            document = (ROOT / relative).read_text()
+            block = next(
+                block for block in re.findall(r"```bash\n(.*?)```", document, re.S)
+                if "if ! bash scripts/check_minknow_dorado.sh; then" in block
+            )
+            script = 'set -euo pipefail\nbash() { return 1; }\n' + block + '\nprintf "recovery reachable\\n"\n'
+            with self.subTest(document=relative):
+                result = subprocess.run(["bash"], input=script, text=True, capture_output=True, check=False)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Stop here:", result.stdout)
+                self.assertIn("recovery reachable", result.stdout)
+
+    def test_main_guide_prepares_outputs_and_validates_comparison_before_sequencing(self) -> None:
+        document = (ROOT / "README.md").read_text()
+        self.assertIn("256 control channels", document)
+        self.assertLess(document.index('sudo chmod 2775 "$PLAYBACK_OUTPUT"'), document.index('export DEVICE=MS00000'))
+        comparison_start = document.index("To run the included minimap2-only comparison")
+        comparison = document[comparison_start:]
+        self.assertLess(comparison.index("readfish validate configs/readfish_minimap_control.toml"), comparison.index("Start a **new, separate MinKNOW run**"))
+
+    def test_wastewater_capture_checks_its_own_bundle(self) -> None:
+        document = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
+        self.assertIn('bash scripts/capture_environment.sh "$OUTPUTS_DIR/environment" \\\n  "$DATA_ROOT/checksums.sha256"', document)
+
     def test_playback_commands_match_each_conditions_method_and_assets(self) -> None:
         document = (ROOT / "reproducibility/wastewater_playback/README.md").read_text()
         blocks = [

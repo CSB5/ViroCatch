@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if (( $# > 2 )); then
+    echo "Usage: $0 [output-directory] [checksum-manifest]" >&2
+    exit 2
+fi
+
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUTPUT_DIR="${1:-${REPO_ROOT}/runs/environment_capture}"
+CHECKSUM_MANIFEST="${2:-${REPO_ROOT}/assets/checksums.sha256}"
 mkdir -p "${OUTPUT_DIR}"
 
 uname -a >"${OUTPUT_DIR}/uname.txt"
@@ -24,7 +30,9 @@ else
     printf '%s\n' "dpkg-query is not available on this system" >"${OUTPUT_DIR}/dpkg_packages.txt"
 fi
 if command -v nvidia-smi >/dev/null 2>&1; then
-    nvidia-smi -q >"${OUTPUT_DIR}/nvidia_smi.txt" 2>&1 || true
+    if ! nvidia-smi -q >"${OUTPUT_DIR}/nvidia_smi.txt" 2>&1; then
+        echo "WARNING: NVIDIA status capture failed; inspect nvidia_smi.txt." >&2
+    fi
 else
     printf '%s\n' "nvidia-smi is not available on this system" >"${OUTPUT_DIR}/nvidia_smi.txt"
 fi
@@ -34,15 +42,17 @@ if command -v conda >/dev/null 2>&1; then
     conda list --explicit >"${OUTPUT_DIR}/conda_explicit.txt"
 fi
 
-if [[ -f "${REPO_ROOT}/assets/checksums.sha256" ]]; then
-    (
-        cd "${REPO_ROOT}/assets"
-        sha256sum -c checksums.sha256
-    ) >"${OUTPUT_DIR}/asset_checksum_validation.txt" 2>&1 || true
+if [[ -f "${CHECKSUM_MANIFEST}" ]]; then
+    if ! (
+        cd "$(dirname "${CHECKSUM_MANIFEST}")"
+        sha256sum -c "$(basename "${CHECKSUM_MANIFEST}")"
+    ) >"${OUTPUT_DIR}/asset_checksum_validation.txt" 2>&1; then
+        echo "WARNING: Asset checksum verification failed; inspect asset_checksum_validation.txt." >&2
+    fi
 else
-    printf '%s\n' \
-        "Deployment asset checksums have not been installed." \
+    printf 'Checksum manifest not found: %s\n' "${CHECKSUM_MANIFEST}" \
         >"${OUTPUT_DIR}/asset_checksum_validation.txt"
+    echo "WARNING: Asset checksums were not verified; the manifest is missing." >&2
 fi
 
 echo "Captured environment in ${OUTPUT_DIR}"

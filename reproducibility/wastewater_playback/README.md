@@ -77,7 +77,9 @@ Complete steps 3.1–3.4 from checkout root, in the same Bash shell with the
 ### 3.1. Check MinKNOW and Dorado
 
 ```bash
-bash scripts/check_minknow_dorado.sh
+if ! bash scripts/check_minknow_dorado.sh; then
+  echo "Stop here: resolve the reported errors, then rerun this check."
+fi
 ```
 
 If it reports a Dorado socket-access permission error, run the scoped fix and
@@ -436,7 +438,8 @@ Each individual analysis and comparison also writes a JSON manifest. Retain
 these, the input checksums and an environment record:
 
 ```bash
-bash scripts/capture_environment.sh "$OUTPUTS_DIR/environment"
+bash scripts/capture_environment.sh "$OUTPUTS_DIR/environment" \
+  "$DATA_ROOT/checksums.sha256"
 ```
 
 AEF is the adaptive target-base fraction divided by the control target-base
