@@ -91,7 +91,26 @@ release must provide one matched set containing:
 - completed Readfish TOMLs with thresholds calibrated for that checkpoint;
 - SHA-256 checksums and a release identifier.
 
-The release archive will install files at:
+**Zenodo download: pending release.** Once available, download
+`virocatch-deployment-v1.0.0.tar.gz` and its `SHA256SUMS` into the same directory.
+Set `DOWNLOADS_DIR` to that directory. From a fresh ViroCatch checkout root,
+run the following, stopping if any command fails. Do not extract over an
+existing deployment:
+
+```bash
+set -euo pipefail
+REPO_ROOT="$PWD"
+DOWNLOADS_DIR="$HOME/Downloads/virocatch-deployment"
+(cd "$DOWNLOADS_DIR" && sha256sum -c SHA256SUMS)
+test ! -e "$REPO_ROOT/assets/release_manifest.yaml"
+tar -xzf "$DOWNLOADS_DIR/virocatch-deployment-v1.0.0.tar.gz" \
+  -C "$REPO_ROOT"
+(cd "$REPO_ROOT/assets" && sha256sum -c checksums.sha256)
+```
+
+Both checksum checks must pass before continuing. The archive adds completed
+deployment `.toml` files; the repository's `.template.toml` files remain unchanged.
+The installed layout is:
 
 ```text
 assets/
@@ -187,6 +206,21 @@ requires an explicit completed `TOML`; the minimap2-only helper retains its
 committed default.
 The helper's historical filename mentions playback, but it connects Readfish
 to whichever MinKNOW protocol is active, including a live experiment.
+
+## Outputs and downstream analysis
+
+MinKNOW saves completed-read FASTQs and sequencing summaries in the output
+directory selected in its UI. Readfish logs and decision TSVs are saved under
+`$OUTPUT_ROOT/readfish_outputs/`; inspect the log for errors and normal completion.
+
+Use the completed MinKNOW FASTQs for downstream mapping or taxonomic analysis
+appropriate to your experiment. Readfish debug outputs contain chunks, not
+necessarily complete reads; do not count chunks directly as viral abundance.
+
+The optional AEF analysis scripts require target references, barcode groups
+and adaptive/control channels. See the
+[wastewater playback and analysis guide](reproducibility/wastewater_playback/README.md)
+for the experiment-specific workflow; it is not required for routine deployment.
 
 ## Wastewater MinKNOW playback reproduction
 
