@@ -225,10 +225,6 @@ MinKNOW does not expand `$RUNS_DIR`, `$REPO_ROOT` or `$PLAYBACK_FAST5`.
 | Output | Sequencing summary / FASTQ pass and fail | Enabled / retain both |
 | Filtering | Min Q score | **8** |
 
-Before starting each run, verify **Fast**, not HAC, and **Min Q score 8**, not 9.
-These settings determine the FASTQs used for post-hoc truth mapping; the Readfish
-TOML does not set MinKNOW's FASTQ basecalling model.
-
 ### 3.6. Start the matching Readfish command
 
 Start the configured two-hour MinKNOW playback. Wait for **Sequencing**, then
