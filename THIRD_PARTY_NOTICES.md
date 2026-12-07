@@ -96,12 +96,31 @@ MPL-covered executable-form material available as the MPL requires.
   Do not bundle these components in a container, appliance, or downloadable
   environment without reviewing and complying with the applicable Oxford
   Nanopore terms.
+- **SimReadUntil (audited commit `785beee0b`).** Optional simulation tooling
+  imports this external package. Its root [licence](https://github.com/ratschlab/sim_read_until/blob/785beee0b/LICENSE)
+  is MIT, while [simulator](https://github.com/ratschlab/sim_read_until/blob/785beee0b/src/simreaduntil/simulator/LICENSE)
+  and [shared utilities](https://github.com/ratschlab/sim_read_until/blob/785beee0b/src/simreaduntil/shared_utils/LICENSE)
+  carry GPLv3 licence texts. Retain the component-specific notices if redistributing it.
+- **pysam (audited version 0.23.3).** Used for optional FASTA indexing. The
+  Python wrapper is [MIT licensed](https://github.com/pysam-developers/pysam/blob/v0.23.3/COPYING);
+  bundled HTSlib, samtools, bcftools and their subcomponents have their own
+  notices, which must also be retained if redistributing that package.
+- **tqdm (audited version 4.67.1).** Used for optional progress reporting. Its
+  [LICENCE](https://github.com/tqdm/tqdm/blob/v4.67.1/LICENCE) contains MPL-2.0
+  and MIT notices; preserve both as supplied if redistributing it.
+- **wandb (audited version 0.22.2).** Optional training experiment tracking
+  uses the [MIT-licensed SDK](https://github.com/wandb/wandb/blob/v0.22.2/LICENSE).
+  Retain its copyright and permission notice if redistributing it.
+
 - **Python runtime dependencies.** NumPy, pandas, PyYAML, Biopython,
   matplotlib, seaborn, PyTorch, PyTorch Lightning, attrs, cattrs,
   rtoml, and packaging are external dependencies, not
   copied into this source repository. A binary or container release needs a
   generated dependency bill of materials containing the actually resolved
   versions, licenses, notices, and source-offer obligations.
+
+The four optional research packages listed above are external imports, not
+vendored code. Audited versions document provenance and do not add dependency pins.
 
 ## Data, references, models, and generated artifacts
 
